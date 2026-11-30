@@ -1298,7 +1298,7 @@ export function CountApp() {
             >
               <p className="text-xl font-semibold">Mulai lokasi bebas</p>
               <p className="mt-1 text-sm text-[#5a3b00]/80">
-                Gudang 16 / U / V · {freeTextTasks.length} slot · ketik lokasi
+                Gudang 16 · {freeTextTasks.length} slot · ketik lokasi
               </p>
             </button>
           ) : null}
@@ -1379,7 +1379,7 @@ export function CountApp() {
         {bar}
         <h1 className="text-2xl font-semibold">Lokasi bebas</h1>
         <p className="mt-1 text-sm text-[#6b6b6b]">
-          Tanpa denah palet. Pilih slot tugas, lalu isi lokasi yang Anda hitung. U dan V tetap punya Hitung ke-2.
+          Tanpa denah palet. Pilih slot Gudang 16, lalu isi lokasi yang Anda hitung. Hitung ke-2 opsional.
         </p>
         {groups.map(([title, groupSlots]) => (
           <section key={title} className="mt-5">

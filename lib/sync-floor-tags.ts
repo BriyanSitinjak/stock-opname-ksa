@@ -1,5 +1,5 @@
 // Keep master gudang / lokasi / tags aligned with lib/floor-plan.
-// Creates missing floor places (padded labels, transit, free-text G16/U/V slots)
+// Creates missing floor places (padded labels, transit, free-text G16 slots)
 // and renames unpadded rack nomor (A-1-A → A-01-A) when the tag is not pinned.
 
 import { prisma } from "@/lib/db";

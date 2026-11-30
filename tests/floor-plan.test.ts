@@ -5,11 +5,8 @@ import {
   floorAisles,
   floorByGudang,
   GUDANG_16_SLOTS,
-  GUDANG_21_U_SLOTS,
-  GUDANG_21_V_SLOTS,
   isFloorPlace,
   isFreeTextTagNomor,
-  isPass2OptionalTagNomor,
 } from "@/lib/floor-plan";
 import { catalogWantedFloorTags, paddedRackNomor } from "@/lib/sync-floor-tags";
 
@@ -47,7 +44,6 @@ describe("floor plan", () => {
     expect(isFreeTextTagNomor("G16-01")).toBe(true);
     expect(isFreeTextTagNomor("G16-50")).toBe(true);
     expect(isFreeTextTagNomor("G16-1")).toBe(false);
-    expect(isPass2OptionalTagNomor("G16-01")).toBe(true);
     expect(isFloorPlace("G16-01")).toBe(true);
   });
 
@@ -105,14 +101,12 @@ describe("floor plan", () => {
     expect(labels(22).length + labels(21).length + labels(20).length + labels(19).length).toBe(38);
   });
 
-  it("exposes Gudang 21 U/V as free-text trial slots matching denah amounts", () => {
+  it("draws Gudang 21 U/V on lantai atas with Pretelan replacing U-07/U-09", () => {
     const floor = floorByGudang(21);
     const far = floor?.extras.find((band) => band.placement === "far");
-    expect(far).toBeUndefined();
+    expect(far?.title).toContain("U, V, Pretelan");
     const u = floorAisles().find((aisle) => aisle.gudang === 21 && aisle.aisle === "U");
     const v = floorAisles().find((aisle) => aisle.gudang === 21 && aisle.aisle === "V");
-    expect(GUDANG_21_U_SLOTS).toBe(14);
-    expect(GUDANG_21_V_SLOTS).toBe(52);
     expect(u?.placeLabels).toHaveLength(14);
     expect(v?.placeLabels).toHaveLength(52);
     expect(u?.placeLabels).toContain("U-01-B");
@@ -125,11 +119,13 @@ describe("floor plan", () => {
     expect(v?.placeLabels).not.toContain("V-13-B");
     expect(v?.placeLabels).toContain("V-28-A");
     expect(v?.placeLabels).not.toContain("V-28-B");
-    expect(isFreeTextTagNomor("U-01-B")).toBe(true);
-    expect(isFreeTextTagNomor("Pretelan Barang Renovo")).toBe(true);
-    expect(isFreeTextTagNomor("V-01-A")).toBe(true);
-    expect(isPass2OptionalTagNomor("U-01-B")).toBe(false);
-    expect(isPass2OptionalTagNomor("V-01-A")).toBe(false);
+    expect(isFreeTextTagNomor("U-01-B")).toBe(false);
+    expect(isFreeTextTagNomor("Pretelan Barang Renovo")).toBe(false);
+    expect(isFreeTextTagNomor("V-01-A")).toBe(false);
+    expect(isFloorPlace("U-01-B")).toBe(true);
+    expect(isFloorPlace("Pretelan Barang Renovo")).toBe(true);
+    expect(isFloorPlace("V-01-A")).toBe(true);
+    expect(new Set(far?.places.map((place) => place.id)).size).toBe(far?.places.length);
     expect(floor?.places.some((place) => place.aisle === "Q" && place.row === 6)).toBe(true);
     expect(floor?.places.some((place) => place.aisle === "R" && place.row === 6)).toBe(false);
     expect(floor?.places.some((place) => place.aisle === "R" && place.row === 9)).toBe(true);

@@ -15,7 +15,7 @@ export type FreeTextAssignment = {
   pass: number;
 };
 
-/** Free-text slots (G16 / training U / V) from the counter's downloaded assignments. */
+/** Free-text slots (Gudang 16) from the counter's downloaded assignments. */
 export function freeTextAssignments(prepare: PreparePayload | null | undefined): FreeTextAssignment[] {
   if (!prepare) {
     return [];
@@ -39,31 +39,12 @@ export function hasRackAssignments(prepare: PreparePayload | null | undefined): 
   });
 }
 
-export function freeTextGroupTitle(nomor: string): string {
-  if (nomor.startsWith("Pretelan") || nomor.startsWith("U-")) {
-    return "Lorong U";
-  }
-  if (nomor.startsWith("V-")) {
-    return "Lorong V";
-  }
-  if (nomor.startsWith("G16-")) {
-    return "Gudang 16";
-  }
-  return nomor.split("-")[0] ?? "Lain";
-}
-
-/** Free-text assignments grouped for the slot picker screen. */
+/** Free-text assignments grouped for the slot picker (Gudang 16 only). */
 export function groupedFreeTextAssignments(
   prepare: PreparePayload | null | undefined,
 ): [string, FreeTextAssignment[]][] {
-  const groups = new Map<string, FreeTextAssignment[]>();
-  for (const slot of freeTextAssignments(prepare)) {
-    const title = freeTextGroupTitle(slot.nomor);
-    const list = groups.get(title) ?? [];
-    list.push(slot);
-    groups.set(title, list);
-  }
-  return [...groups.entries()];
+  const slots = freeTextAssignments(prepare);
+  return slots.length > 0 ? [["Gudang 16", slots]] : [];
 }
 
 export function locatePrepareTag(

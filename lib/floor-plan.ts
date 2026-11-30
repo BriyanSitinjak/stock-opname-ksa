@@ -42,45 +42,6 @@ const SIDES = ["A", "B"] as const;
 /** Free-text slot count for Gudang 16 (lokasi typed on phone; no fixed denah). */
 export const GUDANG_16_SLOTS = 50;
 
-/**
- * Trial: U/V are free-text slots, one per real denah place.
- * U: kanan + kiri minus U-07-A/B & U-09-A (merged into Pretelan) + Pretelan = 14.
- * V: 28 rows; 13/14/27/28 only A; others A+B = 52.
- */
-export const GUDANG_21_U_FREE_TEXT_LABELS = [
-  "U-01-B",
-  "U-02-B",
-  "U-03-A",
-  "U-03-B",
-  "U-04-A",
-  "U-04-B",
-  "U-05-A",
-  "U-05-B",
-  "U-06-A",
-  "U-06-B",
-  "U-08-A",
-  "U-08-B",
-  "U-10-A",
-  "Pretelan Barang Renovo",
-] as const;
-
-export const GUDANG_21_U_SLOTS = GUDANG_21_U_FREE_TEXT_LABELS.length;
-
-function gudang21VFreeTextLabels(): string[] {
-  const onlyA = new Set([13, 14, 27, 28]);
-  const labels: string[] = [];
-  for (let row = 1; row <= 28; row += 1) {
-    const sides = onlyA.has(row) ? (["A"] as const) : SIDES;
-    for (const side of sides) {
-      labels.push(`V-${padBinlok(row)}-${side}`);
-    }
-  }
-  return labels;
-}
-
-export const GUDANG_21_V_FREE_TEXT_LABELS = gudang21VFreeTextLabels();
-export const GUDANG_21_V_SLOTS = GUDANG_21_V_FREE_TEXT_LABELS.length;
-
 const TRANSIT_LABELS = [
   "Transit-1",
   "Transit-2-A",
@@ -161,7 +122,7 @@ function rackPlace(
 }
 
 function namedPlace(gudang: number, aisle: string, label: string): FloorPlace {
-  return { id: `${gudang}:${aisle}`, gudang, aisle, row: null, side: null, label };
+  return { id: `${gudang}:${label}`, gudang, aisle, row: null, side: null, label };
 }
 
 function transitPlaces(gudang: number, labels: readonly string[]): FloorPlace[] {
@@ -225,6 +186,37 @@ function gudang16(): Floor {
   };
 }
 
+function gudang21UvPlaces(): FloorPlace[] {
+  // U kanan / kiri; U-07-A, U-07-B, U-09-A merge into Pretelan Barang Renovo.
+  const uLabels = [
+    "U-01-B",
+    "U-02-B",
+    "U-03-A",
+    "U-03-B",
+    "U-04-A",
+    "U-04-B",
+    "U-05-A",
+    "U-05-B",
+    "U-06-A",
+    "U-06-B",
+    "U-08-A",
+    "U-08-B",
+    "U-10-A",
+  ];
+  // One assignable lorong "U" (includes Pretelan that replaced U-07/U-09).
+  const uPlaces = uLabels.map((label) => namedPlace(21, "U", label));
+  const pretelan = namedPlace(21, "U", "Pretelan Barang Renovo");
+  const vOnlyA = new Set([13, 14, 27, 28]);
+  const vPlaces: FloorPlace[] = [];
+  for (let row = 1; row <= 28; row += 1) {
+    const sides = vOnlyA.has(row) ? (["A"] as const) : SIDES;
+    for (const side of sides) {
+      vPlaces.push(rackPlace(21, "V", row, side));
+    }
+  }
+  return [...uPlaces, pretelan, ...vPlaces];
+}
+
 function gudang21(): Floor {
   const aisles: FloorAisle[] = [
     { id: "Q", label: "Q", role: "outer" },
@@ -249,11 +241,16 @@ function gudang21(): Floor {
   return {
     gudang: 21,
     nama: "Gudang 21",
-    note: "Q–T di denah. U dan V (training) dihitung lewat lokasi bebas, jumlah slot sama dengan denah asli. Baris 18–19 tidak tersedia.",
+    note: "U dan V di lantai atas. Pretelan Barang Renovo menggantikan U-07-A/B dan U-09-A. Baris 18–19 ditandai tidak tersedia.",
     aisles,
     rows: rackRows("outer", { from: 6 }),
     places,
     extras: [
+      {
+        placement: "far",
+        title: "Lantai atas · U, V, Pretelan",
+        places: gudang21UvPlaces(),
+      },
       {
         placement: "door",
         title: "Area Transit Barang",
@@ -344,23 +341,9 @@ export function activePlaceCount(floor: Floor): number {
   return allFloorPlaces(floor).filter((place) => !place.unavailable).length;
 }
 
-const FREE_TEXT_UV = new Set<string>([
-  ...GUDANG_21_U_FREE_TEXT_LABELS,
-  ...GUDANG_21_V_FREE_TEXT_LABELS,
-]);
-
-function isGudang16SlotNomor(nomor: string): boolean {
-  return /^G16-\d{2}$/.test(nomor);
-}
-
-/** Tags counted with typed lokasi (G16, training U/V). */
+/** Gudang 16 free-text slots (lokasi typed on phone; Hitung ke-2 optional). */
 export function isFreeTextTagNomor(nomor: string): boolean {
-  return isGudang16SlotNomor(nomor) || FREE_TEXT_UV.has(nomor);
-}
-
-/** Only Gudang 16 may omit Hitung ke-2. Training U/V still need both passes. */
-export function isPass2OptionalTagNomor(nomor: string): boolean {
-  return isGudang16SlotNomor(nomor);
+  return /^G16-\d{2}$/.test(nomor);
 }
 
 /** Gudang 16 only needs Hitung ke-1; Hitung ke-2 is optional. */
@@ -387,26 +370,6 @@ function gudang16Slots(floor: Floor): FloorAisleRef[] {
       placeLabels: [`G16-${n}`],
     };
   });
-}
-
-/** Trial: U/V free-text aisles (not drawn on denah); labels match real denah places. */
-function gudang21FreeTextAisles(): FloorAisleRef[] {
-  return [
-    {
-      gudang: 21,
-      gudangNama: "Gudang 21",
-      aisle: "U",
-      label: "U · lokasi bebas",
-      placeLabels: [...GUDANG_21_U_FREE_TEXT_LABELS],
-    },
-    {
-      gudang: 21,
-      gudangNama: "Gudang 21",
-      aisle: "V",
-      label: "V · lokasi bebas",
-      placeLabels: [...GUDANG_21_V_FREE_TEXT_LABELS],
-    },
-  ];
 }
 
 export function floorAisles(): FloorAisleRef[] {
@@ -443,8 +406,7 @@ export function floorAisles(): FloorAisleRef[] {
         });
       }
     }
-    const freeText = floor.gudang === 21 ? gudang21FreeTextAisles() : [];
-    return [...racks, ...extrasByAisle.values(), ...freeText];
+    return [...racks, ...extrasByAisle.values()];
   });
 }
 

@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { isFloorPlace, isPass2OptionalTagNomor } from "@/lib/floor-plan";
+import { isFloorPlace, isFreeTextTagNomor } from "@/lib/floor-plan";
 import { missingAisleTasks } from "@/lib/aisle-rules";
 import { aisleBoard, floorAisleSlots } from "@/lib/aisles";
 
@@ -54,7 +54,7 @@ function missingTagPasses(
     if (!have.has(`${tag.id}:1`)) {
       missing.push(`Tag ${tag.nomor} (${where}) belum ada pass 1`);
     }
-    if (!have.has(`${tag.id}:2`) && !isPass2OptionalTagNomor(tag.nomor)) {
+    if (!have.has(`${tag.id}:2`) && !isFreeTextTagNomor(tag.nomor)) {
       missing.push(`Tag ${tag.nomor} (${where}) belum ada pass 2`);
     }
   }
