@@ -7,20 +7,13 @@
 import { prisma } from "@/lib/db";
 import { floorAisles } from "@/lib/floor-plan";
 import { loadEnv } from "./load-env";
+import { resolveSession } from "./session";
 
 async function main() {
   loadEnv();
-  const argId = process.argv[2];
-  const sessions = await prisma.opnameSession.findMany({
-    orderBy: { createdAt: "desc" },
-    select: { id: true, nama: true, periode: true, status: true },
-  });
-  console.log("sessions", sessions.length);
-  const focus =
-    (argId ? sessions.find((row) => row.id === argId) : null) ?? sessions[0] ?? null;
-  if (!focus) {
-    throw new Error("Tidak ada sesi.");
-  }
+  const sessionCount = await prisma.opnameSession.count();
+  const focus = await resolveSession();
+  console.log("sessions", sessionCount);
 
   const [devices, liveDevices, assigns, counts, subs, unknowns] = await Promise.all([
     prisma.userDevice.count({ where: { sessionId: focus.id } }),

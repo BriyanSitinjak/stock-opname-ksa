@@ -15,6 +15,7 @@ import { prisma } from "@/lib/db";
 import { floorAisles } from "@/lib/floor-plan";
 import { saveAisles } from "@/lib/aisles";
 import { loadEnv } from "./load-env";
+import { resolveSession } from "./session";
 
 const KEEP = ["Dufi", "Mukcin", "Ardian", "Natalia", "There", "Gina"] as const;
 
@@ -38,10 +39,7 @@ async function ensureCounter(nama: string) {
 
 async function main() {
   loadEnv();
-  const session = await prisma.opnameSession.findFirst({ orderBy: { createdAt: "desc" } });
-  if (!session) {
-    throw new Error("Tidak ada sesi.");
-  }
+  const session = await resolveSession();
 
   const ids: Record<(typeof KEEP)[number], string> = {
     Dufi: await ensureCounter("Dufi"),

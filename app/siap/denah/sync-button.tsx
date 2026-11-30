@@ -38,8 +38,8 @@ export function SyncFloorTagsButton() {
     <div className="mt-4 rounded-3xl bg-white p-5 shadow-sm">
       <p className="text-sm font-medium text-[#1c1c1c]">Sinkron tag dari denah</p>
       <p className="mt-1 text-sm text-[#5c5c5c]">
-        Membuat tag master untuk posisi lantai (termasuk zero-pad, Transit, U/V, Pretelan, dan slot Gudang
-        16). Nomor lama tanpa pad diganti jika tag belum dipin di sesi.
+        Membuat tag master untuk posisi lantai (termasuk zero-pad, Transit, slot bebas G16/U/V). Nomor lama
+        tanpa pad diganti jika tag belum dipin di sesi.
       </p>
       <TealButton className="mt-4 px-6 py-3" disabled={busy} onClick={() => void onSync()}>
         {busy ? "Menyinkron…" : "Sinkronkan tag denah"}

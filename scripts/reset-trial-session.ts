@@ -10,16 +10,11 @@
  */
 import { prisma } from "@/lib/db";
 import { loadEnv } from "./load-env";
+import { resolveSession } from "./session";
 
 async function main() {
   loadEnv();
-  const argId = process.argv[2];
-  const session =
-    (argId ? await prisma.opnameSession.findUnique({ where: { id: argId } }) : null) ??
-    (await prisma.opnameSession.findFirst({ orderBy: { createdAt: "desc" } }));
-  if (!session) {
-    throw new Error("Tidak ada sesi.");
-  }
+  const session = await resolveSession();
 
   const before = {
     counts: await prisma.count.count({ where: { sessionId: session.id } }),

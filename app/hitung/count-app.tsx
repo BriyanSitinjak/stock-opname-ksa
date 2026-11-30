@@ -39,6 +39,7 @@ import { isFloorPlace, isFreeTextTagNomor } from "@/lib/floor-plan";
 import { SESSION_ID } from "@/lib/fixture";
 import {
   freeTextAssignments,
+  groupedFreeTextAssignments,
   hasRackAssignments,
   latestAssignment,
   locatePrepareTagByNomor,
@@ -79,7 +80,7 @@ type Screen =
   | "prepare"
   | "home"
   | "confirm-aisle"
-  | "g16-slots"
+  | "free-text-slots"
   | "denah"
   | "count"
   | "search"
@@ -647,7 +648,7 @@ export function CountApp() {
     if (!tag) {
       setMessage(
         isFreeTextTagNomor(nomor)
-          ? `Slot ${nomor} belum ada di unduhan. Minta koordinator membuat tag G16, lalu unduh ulang.`
+          ? `Slot ${nomor} belum ada di unduhan. Minta koordinator sync tag lokasi bebas, lalu unduh ulang.`
           : `Posisi ${nomor} tidak ada di denah sesi ini.`,
       );
       return;
@@ -1220,7 +1221,7 @@ export function CountApp() {
   if (screen === "home") {
     const finishedLorong = progress.length;
     const isPass2Home = isPass2OnlyCounter(prepare);
-    const g16Tasks = freeTextAssignments(prepare);
+    const freeTextTasks = freeTextAssignments(prepare);
     const hasRackTasks = hasRackAssignments(prepare);
     return (
       <Phone>
@@ -1234,8 +1235,8 @@ export function CountApp() {
           Halo, {prepare?.counter.nama?.split(/\s+/)[0] ?? "Petugas"}
         </p>
         <p className="mt-2 text-sm leading-6 text-[#5c5c5c]">
-          {g16Tasks.length > 0 && !hasRackTasks
-            ? "Hitung Gudang 16 lewat lokasi bebas (tanpa denah palet). Kirim lewat Data di kanan atas saat ada sinyal."
+          {freeTextTasks.length > 0 && !hasRackTasks
+            ? "Hitung lewat lokasi bebas (tanpa denah palet). Kirim lewat Data di kanan atas saat ada sinyal."
             : isPass2Home
               ? "Pilih lorong di denah, lalu cek ulang hasil Hitung ke-1. Kirim lewat Data di kanan atas saat ada sinyal."
               : "Pilih lorong di denah, isi nomor tag, lalu catat barang. Kirim lewat Data di kanan atas saat ada sinyal."}
@@ -1258,8 +1259,8 @@ export function CountApp() {
               1
             </span>
             <span className="pt-1">
-              {g16Tasks.length > 0 && !hasRackTasks
-                ? "Buka Gudang 16 dan pilih slot tugas Anda"
+              {freeTextTasks.length > 0 && !hasRackTasks
+                ? "Buka lokasi bebas dan pilih slot tugas Anda"
                 : "Buka denah dan pilih lorong tugas Anda"}
             </span>
           </li>
@@ -1270,7 +1271,7 @@ export function CountApp() {
             <span className="pt-1">
               {isPass2Home
                 ? "Cek setiap barang: Sesuai atau Tidak Sesuai"
-                : g16Tasks.length > 0 && !hasRackTasks
+                : freeTextTasks.length > 0 && !hasRackTasks
                   ? "Isi lokasi bebas dan nomor tag, lalu hitung"
                   : "Ketik nomor tag, lalu mulai hitung"}
             </span>
@@ -1286,22 +1287,22 @@ export function CountApp() {
         </ol>
 
         <div className="mt-auto flex flex-col gap-3 pt-8">
-          {g16Tasks.length > 0 ? (
+          {freeTextTasks.length > 0 ? (
             <button
               type="button"
               className="w-full rounded-[28px] bg-ksa-amber px-5 py-7 text-left text-[#5a3b00] shadow-sm transition active:scale-[0.99]"
               onClick={() => {
                 setMessage("");
-                setScreen("g16-slots");
+                setScreen("free-text-slots");
               }}
             >
-              <p className="text-xl font-semibold">Mulai Gudang 16</p>
+              <p className="text-xl font-semibold">Mulai lokasi bebas</p>
               <p className="mt-1 text-sm text-[#5a3b00]/80">
-                Barang rusak · {g16Tasks.length} slot · lokasi bebas
+                Gudang 16 / U / V · {freeTextTasks.length} slot · ketik lokasi
               </p>
             </button>
           ) : null}
-          {hasRackTasks || g16Tasks.length === 0 ? (
+          {hasRackTasks || freeTextTasks.length === 0 ? (
             <button
               type="button"
               className="w-full rounded-[28px] bg-ksa-teal px-5 py-7 text-left text-white shadow-sm transition active:scale-[0.99]"
@@ -1369,35 +1370,43 @@ export function CountApp() {
     );
   }
 
-  if (screen === "g16-slots") {
-    const slots = freeTextAssignments(prepare);
+  if (screen === "free-text-slots") {
+    const groups = groupedFreeTextAssignments(prepare);
+    const slotCount = groups.reduce((sum, [, rows]) => sum + rows.length, 0);
     return (
       <Phone>
         <BackButton className="mb-3" onClick={() => setScreen("home")} />
         {bar}
-        <h1 className="text-2xl font-semibold">Gudang 16</h1>
+        <h1 className="text-2xl font-semibold">Lokasi bebas</h1>
         <p className="mt-1 text-sm text-[#6b6b6b]">
-          Barang rusak tanpa denah palet. Pilih slot tugas, lalu isi lokasi bebas.
+          Tanpa denah palet. Pilih slot tugas, lalu isi lokasi yang Anda hitung. U dan V tetap punya Hitung ke-2.
         </p>
-        <ul className="mt-5 flex flex-col gap-3">
-          {slots.map((slot) => (
-            <li key={`${slot.id}:${slot.pass}`}>
-              <button
-                type="button"
-                className="w-full rounded-2xl bg-white px-4 py-4 text-left shadow-sm"
-                onClick={() => pickPlace(slot.nomor, slot.pass, slot.lokasi, true)}
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-lg font-semibold">{slot.nomor}</span>
-                  <PassBadge pass={slot.pass} />
-                </div>
-                <p className="mt-1 text-sm text-[#6b6b6b]">{slot.lokasi}</p>
-              </button>
-            </li>
-          ))}
-        </ul>
-        {slots.length === 0 ? (
-          <p className="mt-4 text-sm text-[#6b6b6b]">Tidak ada slot Gudang 16 pada tugas Anda.</p>
+        {groups.map(([title, groupSlots]) => (
+          <section key={title} className="mt-5">
+            <h2 className="mb-2 text-sm font-medium text-[#6b6b6b]">
+              {title} · {groupSlots.length} slot
+            </h2>
+            <ul className="flex flex-col gap-3">
+              {groupSlots.map((slot) => (
+                <li key={`${slot.id}:${slot.pass}`}>
+                  <button
+                    type="button"
+                    className="w-full rounded-2xl bg-white px-4 py-4 text-left shadow-sm"
+                    onClick={() => pickPlace(slot.nomor, slot.pass, slot.lokasi, true)}
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-lg font-semibold">{slot.nomor}</span>
+                      <PassBadge pass={slot.pass} />
+                    </div>
+                    <p className="mt-1 text-sm text-[#6b6b6b]">{slot.lokasi}</p>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+        {slotCount === 0 ? (
+          <p className="mt-4 text-sm text-[#6b6b6b]">Tidak ada slot lokasi bebas pada tugas Anda.</p>
         ) : null}
         {message ? <p className="mt-3 text-sm">{message}</p> : null}
       </Phone>
@@ -1405,7 +1414,7 @@ export function CountApp() {
   }
 
   if (screen === "confirm-aisle") {
-    const backScreen = pendingAisle?.freeText ? "g16-slots" : "denah";
+    const backScreen = pendingAisle?.freeText ? "free-text-slots" : "denah";
     const canStart = Boolean(tagNomor.trim() && (!pendingAisle?.freeText || freeLokasi.trim()));
     return (
       <Phone>
@@ -1461,7 +1470,9 @@ export function CountApp() {
         <BackButton className="mb-3" onClick={() => setScreen("home")} />
         {bar}
         <h1 className="text-2xl font-semibold">Pilih dari Denah</h1>
-        <p className="mt-1 text-sm text-[#6b6b6b]">Huruf di atas, nomor di kiri. Pilih lorong tugas Anda.</p>
+        <p className="mt-1 text-sm text-[#6b6b6b]">
+          Pilih kotak tugas Anda. Warna hijau = Hitung ke-1, kuning = Hitung ke-2.
+        </p>
         {prepare ? (
           <PhoneDenah
             prepare={prepare}

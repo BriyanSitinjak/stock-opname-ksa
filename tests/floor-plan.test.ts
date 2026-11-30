@@ -5,8 +5,11 @@ import {
   floorAisles,
   floorByGudang,
   GUDANG_16_SLOTS,
+  GUDANG_21_U_SLOTS,
+  GUDANG_21_V_SLOTS,
   isFloorPlace,
   isFreeTextTagNomor,
+  isPass2OptionalTagNomor,
 } from "@/lib/floor-plan";
 import { catalogWantedFloorTags, paddedRackNomor } from "@/lib/sync-floor-tags";
 
@@ -28,40 +31,23 @@ describe("floor plan", () => {
     expect(floor?.places.some((place) => place.aisle === "B" && place.row === 9)).toBe(false);
   });
 
-  it("exposes Gudang 16 as ten free-text slots without rack places", () => {
+  it("exposes Gudang 16 as fifty free-text slots without rack places", () => {
     const floor = floorByGudang(16);
     expect(floor?.freeText).toBe(true);
     expect(floor?.places).toHaveLength(0);
     expect(floor?.aisles).toHaveLength(0);
     expect(activePlaceCount(floor!)).toBe(GUDANG_16_SLOTS);
+    expect(GUDANG_16_SLOTS).toBe(50);
     const slots = floorAisles().filter((aisle) => aisle.gudang === 16);
-    expect(slots).toHaveLength(10);
-    expect(slots.map((aisle) => aisle.aisle)).toEqual([
-      "S01",
-      "S02",
-      "S03",
-      "S04",
-      "S05",
-      "S06",
-      "S07",
-      "S08",
-      "S09",
-      "S10",
-    ]);
-    expect(slots.map((aisle) => aisle.placeLabels[0])).toEqual([
-      "G16-01",
-      "G16-02",
-      "G16-03",
-      "G16-04",
-      "G16-05",
-      "G16-06",
-      "G16-07",
-      "G16-08",
-      "G16-09",
-      "G16-10",
-    ]);
+    expect(slots).toHaveLength(50);
+    expect(slots[0]?.aisle).toBe("S01");
+    expect(slots[0]?.placeLabels[0]).toBe("G16-01");
+    expect(slots[49]?.aisle).toBe("S50");
+    expect(slots[49]?.placeLabels[0]).toBe("G16-50");
     expect(isFreeTextTagNomor("G16-01")).toBe(true);
+    expect(isFreeTextTagNomor("G16-50")).toBe(true);
     expect(isFreeTextTagNomor("G16-1")).toBe(false);
+    expect(isPass2OptionalTagNomor("G16-01")).toBe(true);
     expect(isFloorPlace("G16-01")).toBe(true);
   });
 
@@ -119,24 +105,31 @@ describe("floor plan", () => {
     expect(labels(22).length + labels(21).length + labels(20).length + labels(19).length).toBe(38);
   });
 
-  it("expands Gudang 21 U/V with Pretelan merge", () => {
+  it("exposes Gudang 21 U/V as free-text trial slots matching denah amounts", () => {
     const floor = floorByGudang(21);
     const far = floor?.extras.find((band) => band.placement === "far");
-    const labels = far?.places.map((place) => place.label) ?? [];
-    expect(labels).toContain("U-01-B");
-    expect(labels).toContain("U-10-A");
-    expect(labels).toContain("Pretelan Barang Renovo");
-    expect(labels).not.toContain("U");
-    expect(labels).not.toContain("V");
-    expect(labels).not.toContain("U-07-A");
-    expect(labels).not.toContain("U-07-B");
-    expect(labels).not.toContain("U-09-A");
-    expect(labels.filter((label) => label.startsWith("V-"))).toHaveLength(52);
-    expect(labels).toContain("V-01-A");
-    expect(labels).toContain("V-13-A");
-    expect(labels).not.toContain("V-13-B");
-    expect(labels).toContain("V-28-A");
-    expect(labels).not.toContain("V-28-B");
+    expect(far).toBeUndefined();
+    const u = floorAisles().find((aisle) => aisle.gudang === 21 && aisle.aisle === "U");
+    const v = floorAisles().find((aisle) => aisle.gudang === 21 && aisle.aisle === "V");
+    expect(GUDANG_21_U_SLOTS).toBe(14);
+    expect(GUDANG_21_V_SLOTS).toBe(52);
+    expect(u?.placeLabels).toHaveLength(14);
+    expect(v?.placeLabels).toHaveLength(52);
+    expect(u?.placeLabels).toContain("U-01-B");
+    expect(u?.placeLabels).toContain("U-10-A");
+    expect(u?.placeLabels).toContain("Pretelan Barang Renovo");
+    expect(u?.placeLabels).not.toContain("U-07-A");
+    expect(u?.placeLabels).not.toContain("U-09-A");
+    expect(v?.placeLabels[0]).toBe("V-01-A");
+    expect(v?.placeLabels).toContain("V-13-A");
+    expect(v?.placeLabels).not.toContain("V-13-B");
+    expect(v?.placeLabels).toContain("V-28-A");
+    expect(v?.placeLabels).not.toContain("V-28-B");
+    expect(isFreeTextTagNomor("U-01-B")).toBe(true);
+    expect(isFreeTextTagNomor("Pretelan Barang Renovo")).toBe(true);
+    expect(isFreeTextTagNomor("V-01-A")).toBe(true);
+    expect(isPass2OptionalTagNomor("U-01-B")).toBe(false);
+    expect(isPass2OptionalTagNomor("V-01-A")).toBe(false);
     expect(floor?.places.some((place) => place.aisle === "Q" && place.row === 6)).toBe(true);
     expect(floor?.places.some((place) => place.aisle === "R" && place.row === 6)).toBe(false);
     expect(floor?.places.some((place) => place.aisle === "R" && place.row === 9)).toBe(true);
@@ -180,10 +173,14 @@ describe("floor plan", () => {
     expect(paddedRackNomor("Transit-1")).toBeNull();
     const wanted = catalogWantedFloorTags();
     expect(wanted.some((row) => row.nomor === "G16-01")).toBe(true);
+    expect(wanted.some((row) => row.nomor === "G16-50")).toBe(true);
     expect(wanted.some((row) => row.nomor === "A-01-A")).toBe(true);
     expect(wanted.some((row) => row.nomor === "Transit-1")).toBe(true);
+    expect(wanted.some((row) => row.nomor === "U-01-B")).toBe(true);
     expect(wanted.some((row) => row.nomor === "Pretelan Barang Renovo")).toBe(true);
+    expect(wanted.some((row) => row.nomor === "V-01-A")).toBe(true);
     expect(wanted.some((row) => row.nomor === "V-13-A")).toBe(true);
     expect(wanted.some((row) => row.nomor === "V-13-B")).toBe(false);
+    expect(wanted.some((row) => row.nomor === "U-07-A")).toBe(false);
   });
 });

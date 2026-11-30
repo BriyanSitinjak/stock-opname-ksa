@@ -10,9 +10,19 @@ const DEFAULT_PLACE =
 
 const PLACE_LAYOUT = "flex flex-col items-center justify-center";
 
-/** Shared label for unavailable / crossed denah cells. */
-export function UnavailablePlaceLabel() {
-  return <span className="text-[9px] font-medium leading-tight">N/A</span>;
+/** Grey A/B (or label) with a slash — tutup / luar trial / bukan tugas. */
+export function SlashedPlaceLabel({ children }: { children: ReactNode }) {
+  return (
+    <span className="relative inline-flex min-h-[1em] min-w-[0.75em] items-center justify-center">
+      <span className="text-[10px] font-semibold leading-none text-[#8a8a8a]">{children}</span>
+      <span
+        className="pointer-events-none absolute inset-[-2px] flex items-center justify-center"
+        aria-hidden
+      >
+        <span className="block h-px w-[120%] rotate-[-32deg] bg-[#8a8a8a]" />
+      </span>
+    </span>
+  );
 }
 
 type PlaceHooks = {
@@ -37,11 +47,9 @@ function PlaceButton({
   const disabled = unavailable || (disabledPlace?.(place) ?? false);
   const tone = placeClassName?.(place) ?? (unavailable ? UNAVAILABLE_PLACE_TONE : DEFAULT_PLACE);
   const selected = selectedId === place.id ? "ring-2 ring-[#1c1c1c]" : "";
-  const body = unavailable ? (
-    <UnavailablePlaceLabel />
-  ) : (
-    (placeContent?.(place, fallback) ?? fallback)
-  );
+  const body =
+    placeContent?.(place, fallback) ??
+    (unavailable ? <SlashedPlaceLabel>{fallback}</SlashedPlaceLabel> : fallback);
   return (
     <button
       type="button"

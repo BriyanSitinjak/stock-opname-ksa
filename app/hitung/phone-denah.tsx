@@ -1,14 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { FloorDrawing, UNAVAILABLE_PLACE_TONE, UnavailablePlaceLabel } from "@/app/denah/floor-drawing";
+import { FloorDrawing, SlashedPlaceLabel, UNAVAILABLE_PLACE_TONE } from "@/app/denah/floor-drawing";
 import { GudangTabs } from "@/app/denah/gudang-tabs";
 import { mergedTagPlaceMarks, type LocalProgress, type TagPlaceMark } from "@/app/hitung/local-progress";
 import { allFloorPlaces, floorByGudang, floors, type FloorPlace } from "@/lib/floor-plan";
 import { latestAssignment, locatePrepareTagByNomor, type LocatedPrepareTag } from "@/lib/prepare-locate";
 import type { PreparePayload } from "@/lib/offline/queue";
 
-type PlaceStatus = "mine1" | "mine2" | "done" | "other" | "crossed" | "empty";
+type PlaceStatus = "mine1" | "mine2" | "done" | "muted";
 
 type PlaceInfo = {
   status: PlaceStatus;
@@ -22,20 +22,17 @@ const PLACE_TONE: Record<PlaceStatus, string> = {
   mine1: "bg-ksa-teal text-white",
   mine2: "bg-ksa-amber text-[#5a3b00]",
   done: "bg-[#1c1c1c] text-white",
-  crossed: UNAVAILABLE_PLACE_TONE,
-  other: "bg-ksa-sage/60 text-ksa-teal-deep/70",
-  empty: "bg-[#f3eee4] text-[#b0b0b0]",
+  muted: UNAVAILABLE_PLACE_TONE,
 };
 
 const SELECTABLE: PlaceStatus[] = ["mine1", "mine2", "done"];
 const EMPTY_MARK: TagPlaceMark = { pass1: "", pass2: "", nomor_kartu: null };
 
 const LEGEND: { tone: string; label: string }[] = [
-  { tone: "bg-ksa-teal", label: "Tugas H1" },
-  { tone: "bg-ksa-amber", label: "Tugas H2" },
+  { tone: "bg-ksa-teal", label: "Hitung ke-1" },
+  { tone: "bg-ksa-amber", label: "Hitung ke-2" },
   { tone: "bg-[#1c1c1c]", label: "Selesai" },
-  { tone: "bg-[#e8e4dc]", label: "Tidak tersedia" },
-  { tone: "bg-ksa-sage/60", label: "Bukan tugas" },
+  { tone: UNAVAILABLE_PLACE_TONE, label: "Tidak bisa dipilih (A/B dicoret)" },
 ];
 
 function resolvePlace(
@@ -45,11 +42,11 @@ function resolvePlace(
   place: FloorPlace,
 ): PlaceInfo {
   if (place.unavailable || crossed.has(place.aisle) || crossed.has(place.label)) {
-    return { status: "crossed", tag: null, ...EMPTY_MARK };
+    return { status: "muted", tag: null, ...EMPTY_MARK };
   }
   const tag = locatePrepareTagByNomor(prepare, place.label);
   if (!tag) {
-    return { status: "empty", tag: null, ...EMPTY_MARK };
+    return { status: "muted", tag: null, ...EMPTY_MARK };
   }
   const mark = byTag.get(tag.id) ?? EMPTY_MARK;
   if (mark.pass1 || mark.pass2) {
@@ -57,7 +54,7 @@ function resolvePlace(
   }
   const assignment = latestAssignment(prepare, tag.id);
   if (!assignment) {
-    return { status: "other", tag, ...EMPTY_MARK };
+    return { status: "muted", tag, ...EMPTY_MARK };
   }
   return {
     status: assignment.pass === 2 ? "mine2" : "mine1",
@@ -95,7 +92,10 @@ export function PhoneDenah({
   );
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const floor = floorByGudang(gudang) ?? floors[0]!;
-  const crossed = useMemo(() => new Set((prepare.crosses ?? []).map((row) => row.aisle)), [prepare.crosses]);
+  const crossed = useMemo(
+    () => new Set((prepare.crosses ?? []).map((row) => row.aisle)),
+    [prepare.crosses],
+  );
   const byTag = useMemo(
     () => mergedTagPlaceMarks(progress, prepare.tag_progress, prepare.counter),
     [prepare.counter, prepare.tag_progress, progress],
@@ -143,8 +143,8 @@ export function PhoneDenah({
         floor={floor}
         selectedId={selectedId}
         onSelect={onSelect}
-        placeClassName={(place) => PLACE_TONE[placeInfo.get(place.id)?.status ?? "empty"]}
-        disabledPlace={(place) => !SELECTABLE.includes(placeInfo.get(place.id)?.status ?? "empty")}
+        placeClassName={(place) => PLACE_TONE[placeInfo.get(place.id)?.status ?? "muted"]}
+        disabledPlace={(place) => !SELECTABLE.includes(placeInfo.get(place.id)?.status ?? "muted")}
         placeContent={(place, fallback) => {
           const info = placeInfo.get(place.id);
           if (info?.status === "done") {
@@ -152,13 +152,8 @@ export function PhoneDenah({
               <PlaceMark pass1={info.pass1} pass2={info.pass2} nomor_kartu={info.nomor_kartu} />
             );
           }
-          if (info?.status === "crossed") {
-            return <UnavailablePlaceLabel />;
-          }
-          if (info?.status === "mine1" || info?.status === "mine2") {
-            return (
-              <span className="text-[10px] font-semibold">{info.status === "mine1" ? "H1" : "H2"}</span>
-            );
+          if (!info || info.status === "muted") {
+            return <SlashedPlaceLabel>{fallback}</SlashedPlaceLabel>;
           }
           return fallback;
         }}
