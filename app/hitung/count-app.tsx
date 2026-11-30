@@ -37,7 +37,12 @@ import { toast } from "@/app/toast";
 import { cardAlreadyUsed } from "@/lib/aisle-rules";
 import { isFloorPlace, isFreeTextTagNomor } from "@/lib/floor-plan";
 import { SESSION_ID } from "@/lib/fixture";
-import { latestAssignment, locatePrepareTagById, locatePrepareTagByNomor } from "@/lib/prepare-locate";
+import {
+  freeTextAssignments,
+  hasRackAssignments,
+  latestAssignment,
+  locatePrepareTagByNomor,
+} from "@/lib/prepare-locate";
 import { SHARE_CURRENT_SESSION } from "@/lib/testing";
 import { maybeActivate } from "@/lib/offline/register-sw";
 import { qtyOrDash } from "@/lib/qty-display";
@@ -1215,20 +1220,8 @@ export function CountApp() {
   if (screen === "home") {
     const finishedLorong = progress.length;
     const isPass2Home = isPass2OnlyCounter(prepare);
-    // Gudang 16 is pass-1 by default; pass-2 assignment is optional and rare.
-    const g16Tasks =
-      prepare?.assignments.flatMap((assignment) => {
-        const tag = locatePrepareTagById(prepare, assignment.tag_id);
-        if (!tag || !isFreeTextTagNomor(tag.nomor)) {
-          return [];
-        }
-        return [{ id: tag.id, nomor: tag.nomor, lokasi: tag.lokasi, pass: assignment.pass }];
-      }) ?? [];
-    const hasRackTasks =
-      prepare?.assignments.some((assignment) => {
-        const tag = locatePrepareTagById(prepare, assignment.tag_id);
-        return tag && !isFreeTextTagNomor(tag.nomor);
-      }) ?? false;
+    const g16Tasks = freeTextAssignments(prepare);
+    const hasRackTasks = hasRackAssignments(prepare);
     return (
       <Phone>
         <PrefetchDeveloperCredit />
@@ -1377,14 +1370,7 @@ export function CountApp() {
   }
 
   if (screen === "g16-slots") {
-    const slots =
-      prepare?.assignments.flatMap((assignment) => {
-        const tag = locatePrepareTagById(prepare, assignment.tag_id);
-        if (!tag || !isFreeTextTagNomor(tag.nomor)) {
-          return [];
-        }
-        return [{ id: tag.id, nomor: tag.nomor, lokasi: tag.lokasi, pass: assignment.pass }];
-      }) ?? [];
+    const slots = freeTextAssignments(prepare);
     return (
       <Phone>
         <BackButton className="mb-3" onClick={() => setScreen("home")} />

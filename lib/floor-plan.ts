@@ -203,8 +203,9 @@ function gudang21UvPlaces(): FloorPlace[] {
     "U-08-B",
     "U-10-A",
   ];
-  const uPlaces = uLabels.map((label) => namedPlace(21, label, label));
-  const pretelan = namedPlace(21, "PRETELAN", "Pretelan Barang Renovo");
+  // One assignable lorong "U" (includes Pretelan that replaced U-07/U-09).
+  const uPlaces = uLabels.map((label) => namedPlace(21, "U", label));
+  const pretelan = namedPlace(21, "U", "Pretelan Barang Renovo");
   const vOnlyA = new Set([13, 14, 27, 28]);
   const vPlaces: FloorPlace[] = [];
   for (let row = 1; row <= 28; row += 1) {

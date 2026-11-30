@@ -4,42 +4,11 @@
  *
  *   npx tsx scripts/assign-floor-spread.ts
  */
-import { readFileSync, existsSync } from "node:fs";
-import { resolve } from "node:path";
 import { prisma } from "@/lib/db";
 import { aislePass2Optional, floorAisles } from "@/lib/floor-plan";
 import { saveAisles } from "@/lib/aisles";
 import { syncFloorTags } from "@/lib/sync-floor-tags";
-
-function loadEnv() {
-  for (const name of [".env.local", ".env"]) {
-    const path = resolve(process.cwd(), name);
-    if (!existsSync(path)) {
-      continue;
-    }
-    for (const line of readFileSync(path, "utf8").split("\n")) {
-      const trimmed = line.trim();
-      if (!trimmed || trimmed.startsWith("#")) {
-        continue;
-      }
-      const eq = trimmed.indexOf("=");
-      if (eq < 0) {
-        continue;
-      }
-      const key = trimmed.slice(0, eq).trim();
-      let value = trimmed.slice(eq + 1).trim();
-      if (
-        (value.startsWith('"') && value.endsWith('"')) ||
-        (value.startsWith("'") && value.endsWith("'"))
-      ) {
-        value = value.slice(1, -1);
-      }
-      if (!(key in process.env)) {
-        process.env[key] = value;
-      }
-    }
-  }
-}
+import { loadEnv } from "./load-env";
 
 function shuffle<T>(items: T[]): T[] {
   const next = [...items];
@@ -107,7 +76,6 @@ async function main() {
 
   const rows = aisles.map((aisle) => {
     const pass1 = nextCounter();
-    // Gudang 16 (free-text): Hitung ke-2 optional; leave empty by default.
     const pass2 = aislePass2Optional(aisle.gudang) ? null : nextCounter(pass1.id);
     return {
       gudang: aisle.gudang,
@@ -139,6 +107,4 @@ main()
     console.error(error);
     process.exitCode = 1;
   })
-  .finally(async () => {
-    await prisma.$disconnect();
-  });
+  .finally(() => prisma.$disconnect());

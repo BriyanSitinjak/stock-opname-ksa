@@ -1,7 +1,25 @@
 import { prisma } from "@/lib/db";
 import { whenRelationMissing } from "@/lib/db-errors";
 import { aislePass2Optional, floorAisles, type FloorAisleRef } from "@/lib/floor-plan";
-import { aisleKey, aislePassKey, missingAisleTasks, samePersonOnAisle, type AisleCross, type AisleTask } from "@/lib/aisle-rules";
+import {
+  aisleKey,
+  aislePassKey,
+  missingAisleTasks,
+  samePersonOnAisle,
+  type AisleCross,
+  type AisleSlot,
+  type AisleTask,
+} from "@/lib/aisle-rules";
+
+/** Catalog slots for missing-assignment checks (Gudang 16 pass-2 optional). */
+export function floorAisleSlots(): AisleSlot[] {
+  return floorAisles().map((aisle) => ({
+    gudang: aisle.gudang,
+    aisle: aisle.aisle,
+    label: aisle.label,
+    pass2Optional: aislePass2Optional(aisle.gudang),
+  }));
+}
 
 export type SavedAisle = FloorAisleRef & {
   pass1: string | null;
@@ -125,13 +143,7 @@ export async function saveAisles(
   if (!saved) {
     return { error: "Tabel lorong belum ada di database." };
   }
-  const slots = [...catalog.values()].map((aisle) => ({
-    gudang: aisle.gudang,
-    aisle: aisle.aisle,
-    label: aisle.label,
-    pass2Optional: aislePass2Optional(aisle.gudang),
-  }));
-  return { missing: missingAisleTasks(slots, tasks, crosses) };
+  return { missing: missingAisleTasks(floorAisleSlots(), tasks, crosses) };
 }
 
 export async function aisleCrosses(sessionId: string): Promise<{ aisle: string; note: string }[]> {

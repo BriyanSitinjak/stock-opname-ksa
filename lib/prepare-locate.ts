@@ -1,3 +1,4 @@
+import { isFreeTextTagNomor } from "@/lib/floor-plan";
 import type { PreparePayload } from "@/lib/offline/queue";
 
 export type LocatedPrepareTag = {
@@ -6,6 +7,37 @@ export type LocatedPrepareTag = {
   weight: number;
   lokasi: string;
 };
+
+export type FreeTextAssignment = {
+  id: string;
+  nomor: string;
+  lokasi: string;
+  pass: number;
+};
+
+/** Gudang 16 (free-text) slots from the counter's downloaded assignments. */
+export function freeTextAssignments(prepare: PreparePayload | null | undefined): FreeTextAssignment[] {
+  if (!prepare) {
+    return [];
+  }
+  return prepare.assignments.flatMap((assignment) => {
+    const tag = locatePrepareTagById(prepare, assignment.tag_id);
+    if (!tag || !isFreeTextTagNomor(tag.nomor)) {
+      return [];
+    }
+    return [{ id: tag.id, nomor: tag.nomor, lokasi: tag.lokasi, pass: assignment.pass }];
+  });
+}
+
+export function hasRackAssignments(prepare: PreparePayload | null | undefined): boolean {
+  if (!prepare) {
+    return false;
+  }
+  return prepare.assignments.some((assignment) => {
+    const tag = locatePrepareTagById(prepare, assignment.tag_id);
+    return Boolean(tag && !isFreeTextTagNomor(tag.nomor));
+  });
+}
 
 export function locatePrepareTag(
   prepare: PreparePayload,
