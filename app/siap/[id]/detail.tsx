@@ -11,6 +11,7 @@ import {
   FileUp,
   Map,
   Package,
+  Rows3,
   Scale,
   type LucideIcon,
 } from "lucide-react";
@@ -150,10 +151,15 @@ export function SesiDetail({ id }: { id: string }) {
         )}
       </section>
 
-      <div className="mt-6 grid gap-3 sm:grid-cols-3">
+      <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Link href="/siap/impor">
           <InfoCard icon={FileUp} title="Impor">
             {detail.snapshot_items} item
+          </InfoCard>
+        </Link>
+        <Link href={`/siap/${id}/lorong`}>
+          <InfoCard icon={Rows3} title="Bagi lorong">
+            Petugas per lorong
           </InfoCard>
         </Link>
         <Link href={`/siap/${id}/tugas`}>

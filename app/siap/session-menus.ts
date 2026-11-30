@@ -5,6 +5,7 @@ import {
   Files,
   Map,
   MapPin,
+  Rows3,
   Scale,
   Smartphone,
   type LucideIcon,
@@ -22,6 +23,7 @@ export const sessionMenuGroups: { label: string; items: SessionMenu[] }[] = [
   {
     label: "Pelaksanaan",
     items: [
+      { key: "lorong", title: "Bagi lorong", path: "lorong", icon: Rows3, match: (pathname) => pathname.endsWith("/lorong") },
       { key: "tugas", title: "Bagi tugas", path: "tugas", icon: ClipboardList, match: (pathname) => pathname.endsWith("/tugas") },
       { key: "pantau", title: "Pantau gudang", path: "pantau", icon: Map, match: (pathname) => pathname.includes("/pantau") },
       { key: "petugas", title: "Status petugas", path: "petugas", icon: Smartphone, match: (pathname) => pathname.endsWith("/petugas") },
