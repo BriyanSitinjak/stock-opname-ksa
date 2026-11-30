@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { floorAisles, isFloorPlace } from "@/lib/floor-plan";
+import { aislePass2Optional, floorAisles, isFloorPlace, isFreeTextTagNomor } from "@/lib/floor-plan";
 import { missingAisleTasks } from "@/lib/aisle-rules";
 import { aisleBoard } from "@/lib/aisles";
 
@@ -54,7 +54,7 @@ function missingTagPasses(
     if (!have.has(`${tag.id}:1`)) {
       missing.push(`Tag ${tag.nomor} (${where}) belum ada pass 1`);
     }
-    if (!have.has(`${tag.id}:2`)) {
+    if (!have.has(`${tag.id}:2`) && !isFreeTextTagNomor(tag.nomor)) {
       missing.push(`Tag ${tag.nomor} (${where}) belum ada pass 2`);
     }
   }
@@ -77,7 +77,12 @@ export async function missingAssignments(sessionId: string): Promise<string[]> {
     missing.push(...missingTagPasses(floorTags, have));
     return missing;
   }
-  const slots = floorAisles().map((aisle) => ({ gudang: aisle.gudang, aisle: aisle.aisle, label: aisle.label }));
+  const slots = floorAisles().map((aisle) => ({
+    gudang: aisle.gudang,
+    aisle: aisle.aisle,
+    label: aisle.label,
+    pass2Optional: aislePass2Optional(aisle.gudang),
+  }));
   const tasks = board.aisles.flatMap((aisle) => {
     const out: { gudang: number; aisle: string; pass: 1 | 2; userId: string }[] = [];
     if (aisle.pass1) {

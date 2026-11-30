@@ -1215,6 +1215,7 @@ export function CountApp() {
   if (screen === "home") {
     const finishedLorong = progress.length;
     const isPass2Home = isPass2OnlyCounter(prepare);
+    // Gudang 16 is pass-1 by default; pass-2 assignment is optional and rare.
     const g16Tasks =
       prepare?.assignments.flatMap((assignment) => {
         const tag = locatePrepareTagById(prepare, assignment.tag_id);

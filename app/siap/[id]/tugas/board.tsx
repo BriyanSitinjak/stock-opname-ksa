@@ -95,7 +95,7 @@ export function TugasBoard({ id }: { id: string }) {
       <BackLink href={`/siap/${id}`} />
       <h1 className="mt-3 text-2xl font-semibold">Bagi tugas</h1>
       <PageLead>
-        Setiap lorong punya hitung ke-1 dan hitung ke-2, orangnya boleh berganti di lorong berikutnya. Lorong yang ditandai kosong tidak dibagikan. Tag contoh yang masih ada tetap di daftar bawah. Tugas hanya bisa diubah selama sesi masih draft.
+        Setiap lorong punya hitung ke-1 dan hitung ke-2, orangnya boleh berganti di lorong berikutnya. Gudang 16 hanya wajib Hitung ke-1; Hitung ke-2 di situ opsional. Lorong yang ditandai kosong tidak dibagikan. Tag contoh yang masih ada tetap di daftar bawah. Tugas hanya bisa diubah selama sesi masih draft.
       </PageLead>
       <p className="mt-3 text-sm">
         Petugas: {counters.length === 0 ? "belum ada." : counters.map((person) => person.nama).join(", ")}

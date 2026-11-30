@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db";
 import { whenRelationMissing } from "@/lib/db-errors";
-import { floorAisles, type FloorAisleRef } from "@/lib/floor-plan";
+import { aislePass2Optional, floorAisles, type FloorAisleRef } from "@/lib/floor-plan";
 import { aisleKey, aislePassKey, missingAisleTasks, samePersonOnAisle, type AisleCross, type AisleTask } from "@/lib/aisle-rules";
 
 export type SavedAisle = FloorAisleRef & {
@@ -129,6 +129,7 @@ export async function saveAisles(
     gudang: aisle.gudang,
     aisle: aisle.aisle,
     label: aisle.label,
+    pass2Optional: aislePass2Optional(aisle.gudang),
   }));
   return { missing: missingAisleTasks(slots, tasks, crosses) };
 }

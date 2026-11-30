@@ -1,13 +1,13 @@
 /**
  * One-shot: sync floor tags, then assign every denah lorong/slot on the latest
- * draft session to two different random counters (Hitung ke-1 / ke-2).
+ * draft session to counters (Hitung ke-1 / ke-2; Gudang 16 ke-2 left empty).
  *
  *   npx tsx scripts/assign-floor-spread.ts
  */
 import { readFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { prisma } from "@/lib/db";
-import { floorAisles } from "@/lib/floor-plan";
+import { aislePass2Optional, floorAisles } from "@/lib/floor-plan";
 import { saveAisles } from "@/lib/aisles";
 import { syncFloorTags } from "@/lib/sync-floor-tags";
 
@@ -107,12 +107,13 @@ async function main() {
 
   const rows = aisles.map((aisle) => {
     const pass1 = nextCounter();
-    const pass2 = nextCounter(pass1.id);
+    // Gudang 16 (free-text): Hitung ke-2 optional; leave empty by default.
+    const pass2 = aislePass2Optional(aisle.gudang) ? null : nextCounter(pass1.id);
     return {
       gudang: aisle.gudang,
       aisle: aisle.aisle,
       pass1: pass1.id,
-      pass2: pass2.id,
+      pass2: pass2?.id ?? null,
       crossed: false,
       note: "",
     };

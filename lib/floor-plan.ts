@@ -344,6 +344,11 @@ export function isFreeTextTagNomor(nomor: string): boolean {
   return /^G16-\d{2}$/.test(nomor);
 }
 
+/** Gudang 16 (free-text) only needs Hitung ke-1; Hitung ke-2 is optional. */
+export function aislePass2Optional(gudang: number): boolean {
+  return Boolean(floorByGudang(gudang)?.freeText);
+}
+
 export type FloorAisleRef = {
   gudang: number;
   gudangNama: string;

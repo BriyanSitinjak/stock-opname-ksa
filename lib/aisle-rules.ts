@@ -2,6 +2,8 @@ export type AisleSlot = {
   gudang: number;
   aisle: string;
   label: string;
+  /** When true, Hitung ke-2 may be left empty (e.g. Gudang 16). */
+  pass2Optional?: boolean;
 };
 
 export type AisleTask = {
@@ -36,7 +38,7 @@ export function missingAisleTasks(aisles: AisleSlot[], tasks: AisleTask[], cross
     if (!have.has(aislePassKey(aisle.gudang, aisle.aisle, 1))) {
       missing.push(`${aisle.label} di Gudang ${aisle.gudang} belum ada hitung ke-1`);
     }
-    if (!have.has(aislePassKey(aisle.gudang, aisle.aisle, 2))) {
+    if (!aisle.pass2Optional && !have.has(aislePassKey(aisle.gudang, aisle.aisle, 2))) {
       missing.push(`${aisle.label} di Gudang ${aisle.gudang} belum ada hitung ke-2`);
     }
   }

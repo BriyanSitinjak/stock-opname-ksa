@@ -9,6 +9,7 @@ import { ReportRow, ReportTable, Td } from "@/app/siap/report-table";
 import { ErrorText, MissingList, TealButton } from "@/app/siap/ui";
 import { toast } from "@/app/toast";
 import { aisleKey } from "@/lib/aisle-rules";
+import { aislePass2Optional } from "@/lib/floor-plan";
 
 type AisleRow = {
   gudang: number;
@@ -74,7 +75,16 @@ export function AisleTasks({ id, counters }: { id: string; counters: CounterOpti
       )}
       {[...groups.entries()].map(([gudang, aisles]) => (
         <section key={gudang}>
-          <ReportTable title={`Gudang ${gudang}`} headers={["Lorong", "Hitung ke-1", "Hitung ke-2", "Kosong", "Catatan"]}>
+          <ReportTable
+            title={`Gudang ${gudang}`}
+            headers={[
+              "Lorong",
+              "Hitung ke-1",
+              aislePass2Optional(gudang) ? "Hitung ke-2 (opsional)" : "Hitung ke-2",
+              "Kosong",
+              "Catatan",
+            ]}
+          >
             {aisles.map((row) => {
               const key = aisleKey(row.gudang, row.aisle);
               return (

@@ -16,6 +16,24 @@ describe("aisle tasks", () => {
     expect(missing).toEqual(["B di Gudang 17 belum ada hitung ke-2"]);
   });
 
+  it("treats Gudang 16 pass 2 as optional when only pass 1 is set", () => {
+    const missing = missingAisleTasks(
+      [{ gudang: 16, aisle: "S01", label: "Slot 01", pass2Optional: true }],
+      [{ gudang: 16, aisle: "S01", pass: 1, userId: "usr-1" }],
+      [],
+    );
+    expect(missing).toEqual([]);
+  });
+
+  it("still requires Gudang 16 pass 1", () => {
+    const missing = missingAisleTasks(
+      [{ gudang: 16, aisle: "S01", label: "Slot 01", pass2Optional: true }],
+      [],
+      [],
+    );
+    expect(missing).toEqual(["Slot 01 di Gudang 16 belum ada hitung ke-1"]);
+  });
+
   it("refuses the same person on both passes of one aisle", () => {
     expect(
       samePersonOnAisle([
