@@ -8,7 +8,7 @@ import {
   isFloorPlace,
   isFreeTextTagNomor,
 } from "@/lib/floor-plan";
-import { catalogWantedFloorTags, paddedRackNomor } from "@/lib/sync-floor-tags";
+import { catalogWantedFloorTags, normalizedTransitNomor, paddedRackNomor } from "@/lib/sync-floor-tags";
 
 describe("floor plan", () => {
   it("zero-pads binlok on rack labels", () => {
@@ -167,6 +167,9 @@ describe("floor plan", () => {
     expect(paddedRackNomor("A-1-A")).toBe("A-01-A");
     expect(paddedRackNomor("A-01-A")).toBeNull();
     expect(paddedRackNomor("Transit-1")).toBeNull();
+    expect(paddedRackNomor("TRANSIT-02-A")).toBeNull();
+    expect(normalizedTransitNomor("TRANSIT-02-A")).toBe("Transit-2-A");
+    expect(normalizedTransitNomor("Transit-2-A")).toBeNull();
     const wanted = catalogWantedFloorTags();
     expect(wanted.some((row) => row.nomor === "G16-01")).toBe(true);
     expect(wanted.some((row) => row.nomor === "G16-50")).toBe(true);

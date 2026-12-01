@@ -23,8 +23,24 @@ export function paddedRackNomor(nomor: string): string | null {
   if (!match) {
     return null;
   }
+  // Transit floor labels stay Transit-2-A (no zero-pad, title case) — not TRANSIT-02-A.
+  if (match[1]!.toUpperCase() === "TRANSIT") {
+    return null;
+  }
   const padded = `${match[1]!.toUpperCase()}-${match[2]!.padStart(2, "0")}-${match[3]!.toUpperCase()}`;
   return padded === nomor ? null : padded;
+}
+
+/** TRANSIT-02-A → Transit-2-A; TRANSIT-1 → Transit-1. */
+export function normalizedTransitNomor(nomor: string): string | null {
+  const match = /^TRANSIT-0*(\d+)(?:-([ABab]))?$/i.exec(nomor);
+  if (!match) {
+    return null;
+  }
+  const next = match[2]
+    ? `Transit-${Number(match[1])}-${match[2]!.toUpperCase()}`
+    : `Transit-${Number(match[1])}`;
+  return next === nomor ? null : next;
 }
 
 type WantedTag = {
@@ -164,17 +180,24 @@ export async function syncFloorTags(): Promise<FloorTagSyncResult> {
       );
 
       for (const tag of liveTags) {
-        const padded = paddedRackNomor(tag.nomor);
-        if (!padded) {
+        const renamed = normalizedTransitNomor(tag.nomor) ?? paddedRackNomor(tag.nomor);
+        if (!renamed) {
           continue;
         }
-        if (pinned.has(tag.id) || tagByNomor.has(padded)) {
+        if (pinned.has(tag.id)) {
           result.tags_skipped += 1;
           continue;
         }
-        await tx.tag.update({ where: { id: tag.id }, data: { nomor: padded } });
+        // Correct Transit-* already exists: retire the legacy duplicate.
+        if (tagByNomor.has(renamed)) {
+          await tx.tag.update({ where: { id: tag.id }, data: { retiredAt: new Date() } });
+          tagByNomor.delete(tag.nomor);
+          result.tags_renamed += 1;
+          continue;
+        }
+        await tx.tag.update({ where: { id: tag.id }, data: { nomor: renamed } });
         tagByNomor.delete(tag.nomor);
-        tagByNomor.set(padded, { ...tag, nomor: padded });
+        tagByNomor.set(renamed, { ...tag, nomor: renamed });
         result.tags_renamed += 1;
       }
 
