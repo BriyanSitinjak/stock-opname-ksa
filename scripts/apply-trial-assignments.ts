@@ -1,9 +1,11 @@
 /**
- * Trial setup (counting session ok):
+ * Trial setup (counting or draft session ok):
  * - keep/create: Dufi, Mukcin, Ardian, Natalia, There, Gina
  * - retire every other counter
- * - U: places 1–14 → Dufi (1) / Mukcin (2); rest → Mukcin (1) / Dufi (2)
- * - V: ganjil → Ardian (1) / Natalia (2); genap → Natalia (1) / Ardian (2)
+ * - U: ganjil → Ardian (1) / Natalia (2); genap → Natalia (1) / Ardian (2)
+ *   Pretelan (bekas U-07/U-09 ganjil) → Ardian (1) / Natalia (2)
+ * - V: baris 1–14 → Dufi (1) / Mukcin (2); baris 15–23 → Mukcin (1) / Dufi (2)
+ *   (baris 24–28 tidak ditugaskan)
  * - X+Y: There (1), Gina (2)
  * - Z: Gina (1), There (2)
  * - mark all other lorong as crossed (di luar trial)
@@ -14,8 +16,7 @@
 import { prisma } from "@/lib/db";
 import { floorAisles } from "@/lib/floor-plan";
 import { saveAisles } from "@/lib/aisles";
-import { loadEnv } from "./load-env";
-import { resolveSession } from "./session";
+import { runSessionScript } from "./session";
 
 const KEEP = ["Dufi", "Mukcin", "Ardian", "Natalia", "There", "Gina"] as const;
 
@@ -39,8 +40,12 @@ async function ensureCounter(nama: string) {
   return created.id;
 }
 
-function vRow(label: string): number | null {
-  const match = /^V-(\d{2})-[AB]$/.exec(label);
+/** Binlok from U-01-A / V-15-B; Pretelan counts as U-07 (ganjil). */
+function rackBinlok(label: string): number | null {
+  if (label.startsWith("Pretelan")) {
+    return 7;
+  }
+  const match = /^[UV]-(\d{2})-[AB]$/.exec(label);
   return match ? Number(match[1]) : null;
 }
 
@@ -55,19 +60,12 @@ function passRows(
   ];
 }
 
-async function main() {
-  loadEnv();
-  const session = await resolveSession();
+runSessionScript(async (session) => {
   const catalog = floorAisles();
 
-  const ids: Record<(typeof KEEP)[number], string> = {
-    Dufi: await ensureCounter("Dufi"),
-    Mukcin: await ensureCounter("Mukcin"),
-    Ardian: await ensureCounter("Ardian"),
-    Natalia: await ensureCounter("Natalia"),
-    There: await ensureCounter("There"),
-    Gina: await ensureCounter("Gina"),
-  };
+  const ids = Object.fromEntries(
+    await Promise.all(KEEP.map(async (nama) => [nama, await ensureCounter(nama)] as const)),
+  ) as Record<(typeof KEEP)[number], string>;
 
   const retired = await prisma.user.updateMany({
     where: {
@@ -79,8 +77,8 @@ async function main() {
   });
 
   const trialPass: Record<string, { pass1: string; pass2: string | null }> = {
-    "21:U": { pass1: ids.Dufi, pass2: ids.Mukcin },
-    "21:V": { pass1: ids.Ardian, pass2: ids.Natalia },
+    "21:U": { pass1: ids.Ardian, pass2: ids.Natalia },
+    "21:V": { pass1: ids.Dufi, pass2: ids.Mukcin },
     "22:X": { pass1: ids.There, pass2: ids.Gina },
     "22:Y": { pass1: ids.There, pass2: ids.Gina },
     "22:Z": { pass1: ids.Gina, pass2: ids.There },
@@ -113,26 +111,34 @@ async function main() {
     throw new Error(result.error);
   }
 
-  // Place-level split for U/V (saveAisles assigns whole aisle; overwrite those tags).
   const u = catalog.find((aisle) => aisle.gudang === 21 && aisle.aisle === "U");
   const v = catalog.find((aisle) => aisle.gudang === 21 && aisle.aisle === "V");
   if (!u || !v) {
     throw new Error("Lorong U/V tidak ada di denah.");
   }
 
-  const uWho = (index: number): PassPair =>
-    index < 14
-      ? { pass1: ids.Dufi, pass2: ids.Mukcin }
-      : { pass1: ids.Mukcin, pass2: ids.Dufi };
+  const uWho = (label: string): PassPair => {
+    const n = rackBinlok(label);
+    if (n == null) {
+      throw new Error(`Label U tidak dikenali: ${label}`);
+    }
+    return n % 2 === 1
+      ? { pass1: ids.Ardian, pass2: ids.Natalia }
+      : { pass1: ids.Natalia, pass2: ids.Ardian };
+  };
 
-  const vWho = (label: string): PassPair => {
-    const row = vRow(label);
+  const vWho = (label: string): PassPair | null => {
+    const row = rackBinlok(label);
     if (row == null) {
       throw new Error(`Label V tidak dikenali: ${label}`);
     }
-    return row % 2 === 1
-      ? { pass1: ids.Ardian, pass2: ids.Natalia }
-      : { pass1: ids.Natalia, pass2: ids.Ardian };
+    if (row >= 1 && row <= 14) {
+      return { pass1: ids.Dufi, pass2: ids.Mukcin };
+    }
+    if (row >= 15 && row <= 23) {
+      return { pass1: ids.Mukcin, pass2: ids.Dufi };
+    }
+    return null;
   };
 
   const splitLabels = [...u.placeLabels, ...v.placeLabels];
@@ -143,13 +149,14 @@ async function main() {
   const byNomor = new Map(live.map((tag) => [tag.nomor, tag.id]));
 
   const expanded = [
-    ...u.placeLabels.flatMap((label, index) => {
+    ...u.placeLabels.flatMap((label) => {
       const tagId = byNomor.get(label);
-      return tagId ? passRows(session.id, tagId, uWho(index)) : [];
+      return tagId ? passRows(session.id, tagId, uWho(label)) : [];
     }),
     ...v.placeLabels.flatMap((label) => {
       const tagId = byNomor.get(label);
-      return tagId ? passRows(session.id, tagId, vWho(label)) : [];
+      const who = vWho(label);
+      return tagId && who ? passRows(session.id, tagId, who) : [];
     }),
   ];
 
@@ -169,6 +176,7 @@ async function main() {
     orderBy: { nama: "asc" },
   });
   const assignCount = await prisma.tagAssignment.count({ where: { sessionId: session.id } });
+  const vAssigned = v.placeLabels.filter((label) => vWho(label) != null).length;
 
   console.log(`session ${session.id} status=${session.status}`);
   console.log("retired counters", retired.count);
@@ -177,17 +185,13 @@ async function main() {
     active.map((row) => row.nama).join(", "),
   );
   console.log("tag assignments", assignCount);
-  console.log(`U ${u.placeLabels.length} tempat · V ${v.placeLabels.length} tempat (ganjil/genap)`);
+  console.log(`U ${u.placeLabels.length} tempat (ganjil Ardian / genap Natalia)`);
+  console.log(
+    `V assigned ${vAssigned} tempat (1–14 Dufi, 15–23 Mukcin); skipped ${v.placeLabels.length - vAssigned} (24–28)`,
+  );
   console.log("XY There(1)/Gina(2), Z Gina(1)/There(2)");
   if (result.missing.length > 0) {
-    console.log("missing", result.missing.slice(0, 10));
+    console.log("missing", result.missing.slice(0, 15));
   }
   console.log("Petugas: unduh ulang tugas di HP.");
-}
-
-main()
-  .catch((error) => {
-    console.error(error);
-    process.exitCode = 1;
-  })
-  .finally(() => prisma.$disconnect());
+});

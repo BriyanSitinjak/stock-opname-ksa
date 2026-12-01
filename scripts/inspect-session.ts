@@ -6,14 +6,10 @@
  */
 import { prisma } from "@/lib/db";
 import { floorAisles } from "@/lib/floor-plan";
-import { loadEnv } from "./load-env";
-import { resolveSession } from "./session";
+import { runSessionScript } from "./session";
 
-async function main() {
-  loadEnv();
-  const sessionCount = await prisma.opnameSession.count();
-  const focus = await resolveSession();
-  console.log("sessions", sessionCount);
+runSessionScript(async (focus) => {
+  console.log("sessions", await prisma.opnameSession.count());
 
   const [devices, liveDevices, assigns, counts, subs, unknowns] = await Promise.all([
     prisma.userDevice.count({ where: { sessionId: focus.id } }),
@@ -67,11 +63,4 @@ async function main() {
       aisles.map((row) => `${row.aisle}(${row.placeLabels.length})`).join(" "),
     );
   }
-}
-
-main()
-  .catch((error) => {
-    console.error(error);
-    process.exitCode = 1;
-  })
-  .finally(() => prisma.$disconnect());
+});

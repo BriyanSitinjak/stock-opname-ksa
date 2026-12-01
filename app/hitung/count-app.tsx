@@ -39,7 +39,6 @@ import { isFloorPlace, isFreeTextTagNomor } from "@/lib/floor-plan";
 import { SESSION_ID } from "@/lib/fixture";
 import {
   freeTextAssignments,
-  groupedFreeTextAssignments,
   hasRackAssignments,
   latestAssignment,
   locatePrepareTagByNomor,
@@ -1371,8 +1370,7 @@ export function CountApp() {
   }
 
   if (screen === "free-text-slots") {
-    const groups = groupedFreeTextAssignments(prepare);
-    const slotCount = groups.reduce((sum, [, rows]) => sum + rows.length, 0);
+    const slots = freeTextAssignments(prepare);
     return (
       <Phone>
         <BackButton className="mb-3" onClick={() => setScreen("home")} />
@@ -1381,13 +1379,13 @@ export function CountApp() {
         <p className="mt-1 text-sm text-[#6b6b6b]">
           Tanpa denah palet. Pilih slot Gudang 16, lalu isi lokasi yang Anda hitung. Hitung ke-2 opsional.
         </p>
-        {groups.map(([title, groupSlots]) => (
-          <section key={title} className="mt-5">
+        {slots.length > 0 ? (
+          <section className="mt-5">
             <h2 className="mb-2 text-sm font-medium text-[#6b6b6b]">
-              {title} · {groupSlots.length} slot
+              Gudang 16 · {slots.length} slot
             </h2>
             <ul className="flex flex-col gap-3">
-              {groupSlots.map((slot) => (
+              {slots.map((slot) => (
                 <li key={`${slot.id}:${slot.pass}`}>
                   <button
                     type="button"
@@ -1404,10 +1402,9 @@ export function CountApp() {
               ))}
             </ul>
           </section>
-        ))}
-        {slotCount === 0 ? (
+        ) : (
           <p className="mt-4 text-sm text-[#6b6b6b]">Tidak ada slot lokasi bebas pada tugas Anda.</p>
-        ) : null}
+        )}
         {message ? <p className="mt-3 text-sm">{message}</p> : null}
       </Phone>
     );

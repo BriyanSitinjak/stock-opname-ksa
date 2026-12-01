@@ -1,54 +1,73 @@
 /**
- * Trial wipe for one opname session:
- * - delete sent counts / tag_submissions / unknown_items
- * - remove all phone bindings
+ * Full wipe so trial can start again and re-import Excel:
+ * - delete counts / tag_submissions / unknown_items / devices
+ * - delete session_tags pin, snapshot_items, import_rows
+ * - delete approvals for the session
+ * - set session status back to draft
  *
- * Keeps: snapshot, session_tags, assignments, aisle tasks, petugas master names.
+ * Keeps: aisle tasks, tag assignments, petugas names (re-run apply-trial-assignments after).
  *
  *   npx tsx scripts/reset-trial-session.ts
  *   npx tsx scripts/reset-trial-session.ts ses-3
  */
 import { prisma } from "@/lib/db";
-import { loadEnv } from "./load-env";
-import { resolveSession } from "./session";
+import { runSessionScript } from "./session";
 
-async function main() {
-  loadEnv();
-  const session = await resolveSession();
-
-  const before = {
-    counts: await prisma.count.count({ where: { sessionId: session.id } }),
-    submissions: await prisma.tagSubmission.count({ where: { sessionId: session.id } }),
-    unknowns: await prisma.unknownItem.count({ where: { sessionId: session.id } }),
-    devices: await prisma.userDevice.count({ where: { sessionId: session.id } }),
-    assignments: await prisma.tagAssignment.count({ where: { sessionId: session.id } }),
-  };
-  console.log(`Reset trial: ${session.id} (${session.nama}, status=${session.status})`);
-  console.log("before", before);
+runSessionScript(async (session) => {
+  const [counts, submissions, unknowns, devices, sessionTags, snapshot, importRows, assignments] =
+    await Promise.all([
+      prisma.count.count({ where: { sessionId: session.id } }),
+      prisma.tagSubmission.count({ where: { sessionId: session.id } }),
+      prisma.unknownItem.count({ where: { sessionId: session.id } }),
+      prisma.userDevice.count({ where: { sessionId: session.id } }),
+      prisma.sessionTag.count({ where: { sessionId: session.id } }),
+      prisma.snapshotItem.count({ where: { sessionId: session.id } }),
+      prisma.importRow.count({ where: { sessionId: session.id } }),
+      prisma.tagAssignment.count({ where: { sessionId: session.id } }),
+    ]);
+  console.log(`Full reset: ${session.id} (${session.nama})`);
+  console.log("before", {
+    status: session.status,
+    counts,
+    submissions,
+    unknowns,
+    devices,
+    sessionTags,
+    snapshot,
+    importRows,
+    assignments,
+  });
 
   const result = await prisma.$transaction(async (tx) => {
-    const counts = await tx.count.deleteMany({ where: { sessionId: session.id } });
-    const submissions = await tx.tagSubmission.deleteMany({ where: { sessionId: session.id } });
-    const unknowns = await tx.unknownItem.deleteMany({ where: { sessionId: session.id } });
-    const devices = await tx.userDevice.deleteMany({ where: { sessionId: session.id } });
+    // Counts reference snapshot_items — delete counts first.
+    const deletedCounts = await tx.count.deleteMany({ where: { sessionId: session.id } });
+    const deletedSubs = await tx.tagSubmission.deleteMany({ where: { sessionId: session.id } });
+    const deletedUnknowns = await tx.unknownItem.deleteMany({ where: { sessionId: session.id } });
+    const deletedDevices = await tx.userDevice.deleteMany({ where: { sessionId: session.id } });
+    const deletedPins = await tx.sessionTag.deleteMany({ where: { sessionId: session.id } });
+    const deletedSnapshot = await tx.snapshotItem.deleteMany({ where: { sessionId: session.id } });
+    const deletedImports = await tx.importRow.deleteMany({ where: { sessionId: session.id } });
+    const deletedApprovals = await tx.approval.deleteMany({ where: { sessionId: session.id } });
+    await tx.opnameSession.update({
+      where: { id: session.id },
+      data: { status: "draft" },
+    });
     return {
-      counts: counts.count,
-      submissions: submissions.count,
-      unknowns: unknowns.count,
-      devices: devices.count,
+      counts: deletedCounts.count,
+      submissions: deletedSubs.count,
+      unknowns: deletedUnknowns.count,
+      devices: deletedDevices.count,
+      sessionTags: deletedPins.count,
+      snapshot: deletedSnapshot.count,
+      importRows: deletedImports.count,
+      approvals: deletedApprovals.count,
     };
   });
 
   console.log("deleted", result);
-  console.log("kept assignments", before.assignments);
+  console.log("status → draft");
+  console.log("kept tag assignments", assignments);
   console.log(
-    "Selesai. Di setiap HP petugas: buka ulang Layar Hitung, pilih nama lagi, lalu Unduh ulang.",
+    "Selesai. Impor Excel stok terbaru di sesi draft, lalu buka sesi lagi. Petugas unduh ulang di HP.",
   );
-}
-
-main()
-  .catch((error) => {
-    console.error(error);
-    process.exitCode = 1;
-  })
-  .finally(() => prisma.$disconnect());
+});

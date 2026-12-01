@@ -39,14 +39,6 @@ export function hasRackAssignments(prepare: PreparePayload | null | undefined): 
   });
 }
 
-/** Free-text assignments grouped for the slot picker (Gudang 16 only). */
-export function groupedFreeTextAssignments(
-  prepare: PreparePayload | null | undefined,
-): [string, FreeTextAssignment[]][] {
-  const slots = freeTextAssignments(prepare);
-  return slots.length > 0 ? [["Gudang 16", slots]] : [];
-}
-
 export function locatePrepareTag(
   prepare: PreparePayload,
   match: (tag: { id: string; nomor: string }) => boolean,
