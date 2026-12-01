@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db";
 import { bindDevice, releaseDevice } from "@/lib/devices";
 import { idPattern, parseId } from "@/lib/ids";
 import { ROLE_LABEL, parseRole } from "@/lib/roles";
-import { commitImport, commitMaster, parseImportFile, validateAndAggregate } from "@/lib/import";
+import { commitImport, commitMaster, readStockBuffer } from "@/lib/import";
 import { coordinatorDenah, devicesForSession } from "@/lib/monitor";
 import { buildPdf, buildWorkbook } from "@/lib/export-workbook";
 import {
@@ -852,14 +852,7 @@ function stockListQuery(c: { req: { query: (name: string) => string | undefined 
 }
 
 async function readStockFile(file: File, scope: { brands: string[]; groups: string[] }) {
-  const bytes = Buffer.from(await file.arrayBuffer());
-  const parsed = await parseImportFile(file.name, bytes);
-  if ("error" in parsed) {
-    return parsed;
-  }
-  const gudang = await prisma.gudang.findMany();
-  const gudangByNama = new Map(gudang.map((row) => [row.nama, { id: row.id, nama: row.nama }]));
-  return validateAndAggregate(parsed.rows, gudangByNama, scope, await catalogNames());
+  return readStockBuffer(file.name, Buffer.from(await file.arrayBuffer()), scope);
 }
 
 app.post("/master/import", async (c) => {

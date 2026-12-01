@@ -13,14 +13,18 @@ export async function resolveSession(argId = process.argv[2]) {
   return session;
 }
 
-/** Shared bootstrap for trial/ops scripts that act on one session. */
-export function runSessionScript(main: (session: OpnameSession) => Promise<void>) {
+/** Shared bootstrap for ops scripts (env + disconnect). */
+export function runScript(main: () => Promise<void>) {
   loadEnv();
-  resolveSession()
-    .then(main)
+  main()
     .catch((error) => {
       console.error(error);
       process.exitCode = 1;
     })
     .finally(() => prisma.$disconnect());
+}
+
+/** Shared bootstrap for trial/ops scripts that act on one session. */
+export function runSessionScript(main: (session: OpnameSession) => Promise<void>) {
+  runScript(async () => main(await resolveSession()));
 }

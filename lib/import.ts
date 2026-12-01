@@ -5,7 +5,7 @@ import { parseCsv, type RawRow } from "@/lib/csv";
 import { prisma } from "@/lib/db";
 import { importFileList } from "@/lib/import-kinds";
 import { type ScopeFilter } from "@/lib/scope-display";
-import { uniqueNames } from "@/lib/setup";
+import { catalogNames, uniqueNames } from "@/lib/setup";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const REQUIRED = ["Nama_Gudang", "Kode_Barang", "Nama_Barang", "Qty_OnHand", "Harga_Satuan"] as const;
@@ -22,6 +22,21 @@ export type ImportPreview = {
   addedGroups: string[];
   addedGudang: string[];
 };
+
+/** Parse + validate a stock file buffer (shared by API upload and CLI import). */
+export async function readStockBuffer(
+  filename: string,
+  bytes: Buffer,
+  scope: ScopeFilter,
+) {
+  const parsed = await parseImportFile(filename, bytes);
+  if ("error" in parsed) {
+    return parsed;
+  }
+  const gudang = await prisma.gudang.findMany();
+  const gudangByNama = new Map(gudang.map((row) => [row.nama, { id: row.id, nama: row.nama }]));
+  return validateAndAggregate(parsed.rows, gudangByNama, scope, await catalogNames());
+}
 
 export async function parseImportFile(
   filename: string,
@@ -256,7 +271,7 @@ export function validateAndAggregate(
   for (const item of kept) {
     const row = item.row;
     const gudang = item.gudang;
-    if (!(row.Harga_Satuan ?? "").trim()) {
+    if (!decimalText(row.Harga_Satuan)) {
       emptyHargaCount += 1;
     }
     if (!barcodeOf(row)) {
@@ -264,8 +279,8 @@ export function validateAndAggregate(
     }
     gudangBreakdown[gudang.nama] = (gudangBreakdown[gudang.nama] ?? 0) + 1;
     const key = `${gudang.id || gudang.nama}\0${row.Kode_Barang}`;
-    const qty = new Prisma.Decimal(row.Qty_OnHand || "0");
-    const harga = new Prisma.Decimal(row.Harga_Satuan || "0");
+    const qty = new Prisma.Decimal(decimalText(row.Qty_OnHand) || "0");
+    const harga = new Prisma.Decimal(decimalText(row.Harga_Satuan) || "0");
     const existing = aggregated.get(key);
     if (!existing) {
       aggregated.set(key, {
@@ -274,10 +289,10 @@ export function validateAndAggregate(
         kodeBarang: row.Kode_Barang ?? "",
         barcode4: barcodeOf(row),
         namaBarang: row.Nama_Barang ?? "",
-        kodeBrand: emptyToNull(row.Kode_Brand),
-        namaBrand: emptyToNull(row.Nama_Brand),
-        kodeGroup: emptyToNull(row.Kode_Group),
-        namaGroup: emptyToNull(row.Nama_Group),
+        kodeBrand: blankToNull(row.Kode_Brand),
+        namaBrand: blankToNull(row.Nama_Brand),
+        kodeGroup: blankToNull(row.Kode_Group),
+        namaGroup: blankToNull(row.Nama_Group),
         qtyOnhand: qty,
         hargaSatuan: harga,
         sourceRowCount: 1,
@@ -479,9 +494,15 @@ function barcodeOf(row: RawRow): string {
   return row.barcode_4 || row.Barcode_4 || row.Barcode || "";
 }
 
-function emptyToNull(value: string | undefined): string | null {
-  if (!value) {
-    return null;
+/** Excel exports sometimes write the word NULL; treat as empty. */
+function decimalText(value: string | undefined): string {
+  const text = (value ?? "").trim();
+  if (!text || text.toUpperCase() === "NULL") {
+    return "";
   }
-  return value;
+  return text;
+}
+
+function blankToNull(value: string | undefined): string | null {
+  return decimalText(value) || null;
 }

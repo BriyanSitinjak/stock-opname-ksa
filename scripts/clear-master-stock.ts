@@ -4,19 +4,10 @@
  *   npx tsx scripts/clear-master-stock.ts
  */
 import { prisma } from "@/lib/db";
-import { loadEnv } from "./load-env";
+import { runScript } from "./session";
 
-async function main() {
-  loadEnv();
+runScript(async () => {
   const before = await prisma.masterItem.count();
   const deleted = await prisma.masterItem.deleteMany();
-  const after = await prisma.masterItem.count();
-  console.log({ before, deleted: deleted.count, after });
-}
-
-main()
-  .catch((error) => {
-    console.error(error);
-    process.exitCode = 1;
-  })
-  .finally(() => prisma.$disconnect());
+  console.log({ before, deleted: deleted.count, after: before - deleted.count });
+});
