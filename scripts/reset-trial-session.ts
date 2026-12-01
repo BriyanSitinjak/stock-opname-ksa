@@ -3,6 +3,7 @@
  * - delete counts / tag_submissions / unknown_items / devices
  * - delete session_tags pin, snapshot_items, import_rows
  * - delete approvals for the session
+ * - delete master_items (Daftar Barang)
  * - set session status back to draft
  *
  * Keeps: aisle tasks, tag assignments, petugas names (re-run apply-trial-assignments after).
@@ -14,7 +15,7 @@ import { prisma } from "@/lib/db";
 import { runSessionScript } from "./session";
 
 runSessionScript(async (session) => {
-  const [counts, submissions, unknowns, devices, sessionTags, snapshot, importRows, assignments] =
+  const [counts, submissions, unknowns, devices, sessionTags, snapshot, importRows, assignments, master] =
     await Promise.all([
       prisma.count.count({ where: { sessionId: session.id } }),
       prisma.tagSubmission.count({ where: { sessionId: session.id } }),
@@ -24,6 +25,7 @@ runSessionScript(async (session) => {
       prisma.snapshotItem.count({ where: { sessionId: session.id } }),
       prisma.importRow.count({ where: { sessionId: session.id } }),
       prisma.tagAssignment.count({ where: { sessionId: session.id } }),
+      prisma.masterItem.count(),
     ]);
   console.log(`Full reset: ${session.id} (${session.nama})`);
   console.log("before", {
@@ -36,6 +38,7 @@ runSessionScript(async (session) => {
     snapshot,
     importRows,
     assignments,
+    master,
   });
 
   const result = await prisma.$transaction(async (tx) => {
@@ -48,6 +51,7 @@ runSessionScript(async (session) => {
     const deletedSnapshot = await tx.snapshotItem.deleteMany({ where: { sessionId: session.id } });
     const deletedImports = await tx.importRow.deleteMany({ where: { sessionId: session.id } });
     const deletedApprovals = await tx.approval.deleteMany({ where: { sessionId: session.id } });
+    const deletedMaster = await tx.masterItem.deleteMany();
     await tx.opnameSession.update({
       where: { id: session.id },
       data: { status: "draft" },
@@ -61,6 +65,7 @@ runSessionScript(async (session) => {
       snapshot: deletedSnapshot.count,
       importRows: deletedImports.count,
       approvals: deletedApprovals.count,
+      master: deletedMaster.count,
     };
   });
 
@@ -68,6 +73,7 @@ runSessionScript(async (session) => {
   console.log("status → draft");
   console.log("kept tag assignments", assignments);
   console.log(
-    "Selesai. Impor Excel stok terbaru di sesi draft, lalu buka sesi lagi. Petugas unduh ulang di HP.",
+    "Selesai. Impor Excel stok terbaru (master / sesi draft), lalu buka sesi lagi. Petugas unduh ulang di HP.",
   );
 });
+
