@@ -70,6 +70,7 @@ export async function buildWorkbook(sessionId: string) {
   if (!data) {
     return null;
   }
+  const interim = data.session.status !== "approved" && data.session.status !== "closed";
   const wb = new ExcelJS.Workbook();
   wb.creator = "Stock Opname KSA";
   wb.lastModifiedBy = "Stock Opname KSA";
@@ -79,6 +80,13 @@ export async function buildWorkbook(sessionId: string) {
   header(ringkasan, ["Ringkasan"]);
   const lines: [string, string][] = [
     ["Sesi", data.session.nama],
+    ["Status sesi", data.session.status],
+    [
+      "Jenis laporan",
+      interim
+        ? "Sementara (petugas belum selesai semua; belum approved)"
+        : "Akhir (sesi approved/closed)",
+    ],
     ["Periode", data.scope.periode],
     ["Cut off", data.scope.snapshot_at],
     ["Brand termasuk", data.scope.included.join(", ")],
@@ -170,7 +178,13 @@ export async function buildWorkbook(sessionId: string) {
   }
 
   const buffer = await wb.xlsx.writeBuffer();
-  return { buffer: Buffer.from(buffer), filename: `opname-${data.session.periode}.xlsx`, total: data.total_selisih_nilai };
+  const suffix = interim ? "-sementara" : "";
+  return {
+    buffer: Buffer.from(buffer),
+    filename: `opname-${data.session.periode}${suffix}.xlsx`,
+    total: data.total_selisih_nilai,
+    interim,
+  };
 }
 
 export async function buildPdf(sessionId: string) {

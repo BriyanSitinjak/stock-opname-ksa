@@ -59,10 +59,12 @@ import {
   newClientRowId,
   newDeviceId,
   pendingBreakdown,
+  pendingUnknowns,
   queueSize,
   removeAccepted,
   savePrepare,
   snapshotQueue,
+  unknownsForTagPass,
   upsertLine,
   type LocalLine,
   type PreparePayload,
@@ -258,6 +260,7 @@ export function CountApp() {
   const [doneLines, setDoneLines] = useState<LocalLine[]>([]);
   const [doneUnknowns, setDoneUnknowns] = useState<UnknownRow[]>([]);
   const [tagUnknowns, setTagUnknowns] = useState<UnknownRow[]>([]);
+  const [pass1Unknowns, setPass1Unknowns] = useState<UnknownRow[]>([]);
   const [qty, setQty] = useState("");
   const [focusField, setFocusField] = useState<"code" | "qty">("code");
   const [lines, setLines] = useState<LocalLine[]>([]);
@@ -329,7 +332,7 @@ export function CountApp() {
             pending_after: 0,
             counts: queue.counts,
             submissions: queue.submissions,
-            unknowns: queue.unknowns,
+            unknowns: pendingUnknowns(queue),
           }),
         });
         const json = (await response.json()) as {
@@ -487,13 +490,18 @@ export function CountApp() {
         return;
       }
       setTagUnknowns(
-        queue.unknowns.filter((row) => row.tag_id === activeTag.id && row.pass === activeTag.pass),
+        unknownsForTagPass(queue.unknowns, prepare?.unknowns, activeTag.id, activeTag.pass),
+      );
+      setPass1Unknowns(
+        activeTag.pass === 2
+          ? unknownsForTagPass(queue.unknowns, prepare?.unknowns, activeTag.id, 1)
+          : [],
       );
     });
     return () => {
       cancelled = true;
     };
-  }, [screen, activeTag, pending]);
+  }, [screen, activeTag, pending, prepare?.unknowns]);
 
   // pending busts the cache after submit / sync so Denah reflects finished lorong.
   // eslint-disable-next-line react-hooks/exhaustive-deps -- pending is a deliberate refresh token
@@ -1019,8 +1027,13 @@ export function CountApp() {
       qty: unknownQty,
       kondisi: DEFAULT_KONDISI,
       client_created_at: existing?.client_created_at ?? new Date().toISOString(),
+      synced: false,
     });
     await refreshPending();
+    const queue = await snapshotQueue();
+    setTagUnknowns(
+      unknownsForTagPass(queue.unknowns, prepare?.unknowns, activeTag.id, activeTag.pass),
+    );
     closeUnknownForm();
     setMessage(existing ? "Barang tidak dikenal diperbarui." : "Dicatat sebagai tidak dikenal.");
   }
@@ -1556,6 +1569,25 @@ export function CountApp() {
             </li>
           ))}
         </ul>
+        {search.trim() && results.length === 0 && !pass2EditId ? (
+          <div className="mt-6 rounded-2xl bg-ksa-panel px-4 py-4 text-center">
+            <p className="text-sm text-white/70">Tidak ada barang yang cocok.</p>
+            <button
+              type="button"
+              className="mt-3 w-full rounded-full border border-ksa-amber bg-ksa-amber/20 py-3 text-sm font-semibold text-ksa-amber"
+              onClick={() => {
+                setUnknownNama(search.trim().toUpperCase());
+                setUnknownQty("");
+                setEditingUnknownId(null);
+                setSearch("");
+                setScreen("count");
+                setUnknownOpen(true);
+              }}
+            >
+              Catat sebagai tidak dikenal
+            </button>
+          </div>
+        ) : null}
       </Phone>
     );
   }
@@ -1786,9 +1818,34 @@ export function CountApp() {
               setScreen("search");
             }}
           />
+          <section className="mt-5">
+            <h2 className="mb-2 text-sm text-white/50">
+              Tidak dikenal Hitung ke-1 ({pass1Unknowns.length})
+            </h2>
+            <UnknownRowsList
+              rows={pass1Unknowns}
+              tone="ink"
+              emptyLabel="Tidak ada barang tidak dikenal dari Hitung ke-1."
+            />
+            <h2 className="mb-2 mt-4 text-sm text-white/50">
+              Tidak dikenal Hitung ke-2 ({tagUnknowns.length})
+            </h2>
+            {tagUnknowns.length > 0 ? (
+              <UnknownRowsList rows={tagUnknowns} tone="ink" onEdit={editUnknown} />
+            ) : (
+              <p className="text-sm text-white/50">Belum ada yang Anda catat.</p>
+            )}
+          </section>
           <button
             type="button"
-            className="mt-4 w-full rounded-full border border-ksa-amber bg-ksa-amber/15 py-3 text-sm font-semibold text-ksa-amber"
+            className="mt-4 w-full rounded-full border border-ksa-amber bg-ksa-amber/20 py-3 text-sm font-semibold text-ksa-amber"
+            onClick={openUnknownForm}
+          >
+            Tidak dikenal
+          </button>
+          <button
+            type="button"
+            className="mt-3 w-full rounded-full border border-ksa-amber bg-ksa-amber/15 py-3 text-sm font-semibold text-ksa-amber"
             onClick={() => {
               setPass2EditId(null);
               setPass2ReplaceFor(null);
@@ -1889,7 +1946,7 @@ export function CountApp() {
           title={`Selesaikan lorong ${activeTag?.nomor}?`}
           body={
             isPass2
-              ? `${pass2Items.filter((row) => row.review_status).length} dari ${pass2Items.length} barang sudah dicek. Setelah selesai, lorong ditutup untuk Hitung ke-2.`
+              ? `${pass2Items.filter((row) => row.review_status).length} dari ${pass2Items.length} barang sudah dicek${tagUnknowns.length > 0 ? ` dan ${tagUnknowns.length} tidak dikenal` : ""}. Setelah selesai, lorong ditutup untuk Hitung ke-2.`
               : `${lines.length} barang sudah dicatat${tagUnknowns.length > 0 ? ` dan ${tagUnknowns.length} tidak dikenal` : ""}. Setelah selesai, lorong ini ditutup untuk hitung ini.`
           }
           confirmLabel="Ya, selesai"

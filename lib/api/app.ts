@@ -50,6 +50,7 @@ import {
   type StaffSession,
 } from "@/lib/staff-auth";
 import { aisleBoard, aisleCrosses, saveAisles } from "@/lib/aisles";
+import { applyTrialUvTagSplits } from "@/lib/trial-uv-splits";
 import { SHARE_CURRENT_SESSION } from "@/lib/testing";
 import { copyMasterToSnapshot, replaceMasterFromSnapshot } from "@/lib/master-stock";
 import { cardClashes, syncCounts } from "@/lib/sync";
@@ -495,8 +496,9 @@ app.put("/sessions/:id/aisles", async (c) => {
   if (!session) {
     return c.json(sessionMissing, 404);
   }
-  if (session.status !== "draft") {
-    return c.json({ error: "Tugas hanya bisa diubah saat sesi masih draft." }, 409);
+  // Allow draft + counting so trial can open extra lorong mid-day; freeze after approve/close.
+  if (session.status === "approved" || session.status === "closed") {
+    return c.json({ error: "Tugas lorong tidak bisa diubah setelah sesi disetujui atau ditutup." }, 409);
   }
   const body = await c.req.json<{
     aisles?: Array<{
@@ -530,6 +532,19 @@ app.put("/sessions/:id/aisles", async (c) => {
   );
   if ("error" in saved) {
     return c.json({ error: saved.error }, 409);
+  }
+  // Trial U/V use place-level splits; restore after aisle-wide expand from saveAisles.
+  const trialNames = ["Ardian", "Natalia", "Dufi", "Mukcin"] as const;
+  const trialUsers = await prisma.user.findMany({
+    where: { role: "counter", retiredAt: null, nama: { in: [...trialNames] } },
+    select: { id: true, nama: true },
+  });
+  if (trialUsers.length === trialNames.length) {
+    const byNama = Object.fromEntries(trialUsers.map((row) => [row.nama, row.id])) as Record<
+      (typeof trialNames)[number],
+      string
+    >;
+    await applyTrialUvTagSplits(id, byNama);
   }
   await recordStaffAction({
     actorId: c.get("staff").id,
@@ -799,6 +814,25 @@ app.get("/sessions/:id/prepare", async (c) => {
       }
     }
   }
+  const assignedTagIds = [...new Set(assignments.map((row) => row.tagId))];
+  const unknownRows =
+    assignedTagIds.length > 0
+      ? await prisma.unknownItem.findMany({
+          where: { sessionId: id, tagId: { in: assignedTagIds } },
+          orderBy: { clientCreatedAt: "asc" },
+          select: {
+            clientRowId: true,
+            tagId: true,
+            pass: true,
+            kodeInput: true,
+            namaInput: true,
+            qty: true,
+            kondisi: true,
+            clientCreatedAt: true,
+          },
+        })
+      : [];
+
   const payload = {
     session: {
       id: session.id,
@@ -821,6 +855,17 @@ app.get("/sessions/:id/prepare", async (c) => {
     crosses: await aisleCrosses(id),
     /** Lorong selesai/kosong already on the server — denah initials after unduh ulang. */
     tag_progress: tagProgress,
+    unknowns: unknownRows.map((row) => ({
+      client_row_id: row.clientRowId,
+      tag_id: row.tagId,
+      pass: row.pass,
+      kode_input: row.kodeInput,
+      nama_input: row.namaInput,
+      qty: String(row.qty),
+      kondisi: row.kondisi,
+      client_created_at: row.clientCreatedAt.toISOString(),
+      synced: true,
+    })),
     assignments: assignments.map((row) => {
       const pass1 = row.pass === 2 ? pass1ByTag.get(row.tagId) : null;
       const pass1CounterNama = row.pass === 2 ? pass1CounterByTag.get(row.tagId) : undefined;
@@ -1268,8 +1313,14 @@ app.get("/sessions/:id/export.xlsx", async (c) => {
   if (!session) {
     return c.json(sessionMissing, 404);
   }
-  if (session.status !== "approved" && session.status !== "closed") {
-    return c.json({ error: "Export akhir hanya setelah approved." }, 409);
+  // Counting/review: interim workbook for trial or partial progress. Final label after approved/closed.
+  if (
+    session.status !== "counting" &&
+    session.status !== "review" &&
+    session.status !== "approved" &&
+    session.status !== "closed"
+  ) {
+    return c.json({ error: "Export hanya untuk sesi counting, review, approved, atau closed." }, 409);
   }
   const file = await buildWorkbook(id);
   if (!file) {
@@ -1279,7 +1330,7 @@ app.get("/sessions/:id/export.xlsx", async (c) => {
     actorId: c.get("staff").id,
     action: "export-xlsx",
     sessionId: id,
-    summary: `Unduh Excel ${session.nama}`,
+    summary: `Unduh Excel${file.interim ? " sementara" : ""} ${session.nama}`,
   });
   return fileBody(file.buffer, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", file.filename);
 });
@@ -1295,7 +1346,7 @@ app.get("/sessions/:id/export.pdf", async (c) => {
     return c.json(sessionMissing, 404);
   }
   if (session.status !== "approved" && session.status !== "closed") {
-    return c.json({ error: "Export akhir hanya setelah approved." }, 409);
+    return c.json({ error: "Export PDF akhir hanya setelah approved." }, 409);
   }
   const file = await buildPdf(id);
   if (!file) {

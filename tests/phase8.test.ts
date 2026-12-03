@@ -145,7 +145,10 @@ describe("Phase 8 lifecycle and export", () => {
         clientCreatedAt: new Date(),
       },
     });
-    expect((await app.request(`/api/sessions/${session.id}/export.xlsx`)).status).toBe(409);
+    // Interim Excel is allowed while counting; final PDF still waits for approved.
+    const interim = await app.request(`/api/sessions/${session.id}/export.xlsx`);
+    expect(interim.status).toBe(200);
+    expect(interim.headers.get("content-disposition") ?? "").toContain("sementara");
     expect((await app.request(`/api/sessions/${session.id}/review`, { method: "POST" })).status).toBe(200);
     const step1 = await app.request(`/api/sessions/${session.id}/approve`, {
       method: "POST",

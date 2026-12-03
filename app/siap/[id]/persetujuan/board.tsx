@@ -92,14 +92,19 @@ export function PersetujuanBoard({ id }: { id: string }) {
   const step2 = detail.approvals.find((row) => row.step === 2);
   const scope = detail.scope;
 
-  const canExport = detail.status === "approved" || detail.status === "closed";
+  const canExportFinal = detail.status === "approved" || detail.status === "closed";
+  const canExportExcel =
+    detail.status === "counting" ||
+    detail.status === "review" ||
+    detail.status === "approved" ||
+    detail.status === "closed";
 
   return (
     <>
       <BackLink href={`/siap/${id}`} />
       <h1 className="mt-3 text-2xl font-semibold">{detail.nama}</h1>
       <PageLead>
-        Persetujuan menutup sesi dalam dua catatan. Step 1 hanya Admin. Step 2 hanya Reviewer, dan baru bisa setelah step 1 ada. Export serta tutup sesi menunggu status approved. Reopen mengembalikan sesi ke counting dan hanya bisa dilakukan Admin.
+        Persetujuan menutup sesi dalam dua catatan. Step 1 hanya Admin. Step 2 hanya Reviewer, dan baru bisa setelah step 1 ada. Excel sementara bisa diunduh saat counting/review (data partial OK). PDF akhir dan tutup sesi menunggu status approved. Reopen mengembalikan sesi ke counting dan hanya bisa dilakukan Admin.
       </PageLead>
 
       <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -219,23 +224,31 @@ export function PersetujuanBoard({ id }: { id: string }) {
 
       <Card className="mt-3">
         <IconLabel as="h2" icon={FileDown} title="Export dan tutup" />
-        <p className="mt-2 font-semibold leading-6">File akhir dan tutup sesi tersedia setelah status approved.</p>
+        <p className="mt-2 font-semibold leading-6">
+          Excel tersedia sejak counting (laporan sementara jika belum approved). PDF akhir dan tutup sesi setelah approved.
+        </p>
         <div className="mt-4 flex flex-wrap gap-3">
           <OutlineButton
             className="px-5 py-2.5"
-            disabled={!canExport}
+            disabled={!canExportExcel}
             onClick={() =>
               void askThen(
-                { title: "Download Excel?", message: "File Excel sesi ini akan diunduh ke perangkat ini.", confirmLabel: "Download Excel" },
+                {
+                  title: canExportFinal ? "Download Excel?" : "Download Excel sementara?",
+                  message: canExportFinal
+                    ? "File Excel sesi ini akan diunduh ke perangkat ini."
+                    : "Laporan sementara dari data yang sudah masuk (petugas belum wajib selesai semua).",
+                  confirmLabel: "Download Excel",
+                },
                 () => download("xlsx"),
               )
             }
           >
-            Download Excel
+            Download Excel{canExportFinal ? "" : " sementara"}
           </OutlineButton>
           <OutlineButton
             className="px-5 py-2.5"
-            disabled={!canExport}
+            disabled={!canExportFinal}
             onClick={() =>
               void askThen(
                 { title: "Download PDF?", message: "File PDF sesi ini akan diunduh ke perangkat ini.", confirmLabel: "Download PDF" },
@@ -275,7 +288,7 @@ export function PersetujuanBoard({ id }: { id: string }) {
         </Field>
         <TealButton
           className="mt-4 px-6 py-3"
-          disabled={!canExport || me?.role !== "admin"}
+          disabled={!canExportFinal || me?.role !== "admin"}
           onClick={() =>
             void askThen(
               {

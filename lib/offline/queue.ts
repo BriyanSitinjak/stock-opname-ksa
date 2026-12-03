@@ -32,6 +32,8 @@ export type UnknownRow = {
   qty: string;
   kondisi: Kondisi;
   client_created_at: string;
+  /** Set after successful sync so the row stays visible but leaves the pending queue. */
+  synced?: boolean;
 };
 
 export type TagProgressRow = {
@@ -60,6 +62,8 @@ export type PreparePayload = {
   crosses?: { aisle: string; note: string }[];
   /** Server-side lorong closures (after sync) for shared denah initials. */
   tag_progress?: TagProgressRow[];
+  /** Unknown items for this counter's assigned tags (incl. pass-1 unknowns on pass-2 tags). */
+  unknowns?: UnknownRow[];
   assignments: {
     tag_id: string;
     pass: number;
@@ -168,13 +172,18 @@ export async function snapshotQueue() {
 
 type QueueSnapshot = Awaited<ReturnType<typeof snapshotQueue>>;
 
-/** Barang + tidak dikenal. Lorong Selesai/Kosong is counted separately as a submission. */
+/** Unsynced barang + tidak dikenal. Lorong Selesai/Kosong counted separately. */
 function itemsInQueue(queue: QueueSnapshot): number {
-  return queue.counts.length + queue.unknowns.length;
+  return queue.counts.length + queue.unknowns.filter((row) => !row.synced).length;
 }
 
 export function queueSize(queue: QueueSnapshot): number {
   return itemsInQueue(queue) + queue.submissions.length;
+}
+
+/** Unknowns still waiting to upload (excludes rows already accepted by sync). */
+export function pendingUnknowns(queue: QueueSnapshot): UnknownRow[] {
+  return queue.unknowns.filter((row) => !row.synced);
 }
 
 export async function pendingBreakdown(): Promise<{
@@ -183,7 +192,9 @@ export async function pendingBreakdown(): Promise<{
   total: number;
 }> {
   const database = await db();
-  const items = (await database.count("counts")) + (await database.count("unknowns"));
+  const unknowns = await database.getAll("unknowns");
+  const items =
+    (await database.count("counts")) + unknowns.filter((row) => !row.synced).length;
   const closures = await database.count("submissions");
   return { items, closures, total: items + closures };
 }
@@ -198,9 +209,36 @@ export async function removeAccepted(ids: string[]): Promise<void> {
   for (const id of ids) {
     await tx.objectStore("counts").delete(id);
     await tx.objectStore("submissions").delete(id);
-    await tx.objectStore("unknowns").delete(id);
+    const unknown = await tx.objectStore("unknowns").get(id);
+    if (unknown) {
+      // Keep on device so the list still shows after kirim; do not count as pending.
+      await tx.objectStore("unknowns").put({ ...unknown, synced: true });
+    }
   }
   await tx.done;
+}
+
+/** Merge local queue + prepare unknowns for one tag/pass (local wins on same client_row_id). */
+export function unknownsForTagPass(
+  local: UnknownRow[],
+  server: UnknownRow[] | undefined,
+  tagId: string,
+  pass: number,
+): UnknownRow[] {
+  const map = new Map<string, UnknownRow>();
+  for (const row of server ?? []) {
+    if (row.tag_id === tagId && row.pass === pass) {
+      map.set(row.client_row_id, { ...row, synced: true });
+    }
+  }
+  for (const row of local) {
+    if (row.tag_id === tagId && row.pass === pass) {
+      map.set(row.client_row_id, row);
+    }
+  }
+  return [...map.values()].sort((left, right) =>
+    left.client_created_at.localeCompare(right.client_created_at),
+  );
 }
 
 export async function savePrepare(payload: PreparePayload): Promise<void> {
